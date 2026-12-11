@@ -6,6 +6,8 @@ use std::{
     io::Read
 };
 use downloader::{Download, downloader::Builder, Error as Dl_Error};
+use reqwest;
+use json;
 
 fn get_env_var(name: &str) -> String {
     env::var(name).expect("Unable to get environment variable")
@@ -66,4 +68,49 @@ pub fn create_and_get_dl_dir(zoom:u32) -> PathBuf {
     }
 
     dl_dir
+}
+
+pub struct SpideyPin {
+    pub id: String,
+    pub pin_type: String,
+    pub imageSrc : String,
+    pub cardThumbImg: String,
+    pub contentCreatorImg: String,
+    pub msgCenterTickerMsg: String,
+    pub watchPartyCopy: String,
+    pub watchPartyCtaText: String,
+    pub watchPartyLink: String,
+    pub lat: f32,
+    pub lng: f32,
+    pub title: String,
+    pub url: String,
+    pub createdAt: String
+}
+
+pub fn download_spidey_pins(spidey_pins_source: &str) -> Vec<SpideyPin> {
+    let res = reqwest::blocking::get(spidey_pins_source).unwrap();
+    let data_json = json::parse(&res.text().unwrap()).unwrap();
+
+    let mut spidey_pins: Vec<SpideyPin> = vec!();
+    for pin in data_json["spideyPins"].members() {
+        let pin = SpideyPin {
+            id: pin["id"].to_string(),
+            pin_type: pin["pin_type"].to_string(),
+            imageSrc: pin["imageSrc"].to_string(),
+            cardThumbImg: pin["cardThumbImg"].to_string(),
+            contentCreatorImg: pin["contentCreatorImg"].to_string(),
+            msgCenterTickerMsg: pin["msgCenterTickerMsg"].to_string(),
+            watchPartyCopy: pin["watchPartyCopy"].to_string(),
+            watchPartyCtaText: pin["watchPartyCtaText"].to_string(),
+            watchPartyLink: pin["watchPartyLink"].to_string(),
+            lat: pin["lat"].as_f32().unwrap(),
+            lng: pin["lng"].as_f32().unwrap(),
+            title: pin["title"].to_string(),
+            url: pin["url"].to_string(),
+            createdAt: pin["createdAt"].to_string(),
+        };
+        spidey_pins.push(pin)
+    }
+    
+    spidey_pins
 }

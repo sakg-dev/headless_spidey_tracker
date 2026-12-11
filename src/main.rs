@@ -7,7 +7,7 @@ mod config; use config::*;
 fn render(map: &map::Map, frontend: &mut frontend::Frontend) -> Result<(), Box<dyn std::error::Error>> {
     let center_tile_pos = map.ll_to_tile_pos();
     let visible_tile_positions = map.get_visible_tile_positions(center_tile_pos, frontend.width as f32, frontend.height as f32);
-    let dl_dir = backend::download_visible_tile_files(&visible_tile_positions, map.zoom, SOURCE, DOWNLOAD_TIMEOUT, PARALLEL_DOWNLOAD_LIMIT);
+    let dl_dir = backend::download_visible_tile_files(&visible_tile_positions, map.zoom, TILE_SOURCE, DOWNLOAD_TIMEOUT, PARALLEL_DOWNLOAD_LIMIT);
     let mut braille_buffer = buffer::BrailleBuffer::new();
 
     let visible_tiles = map.read_visible_tile_files(dl_dir, visible_tile_positions);
@@ -20,7 +20,7 @@ fn render(map: &map::Map, frontend: &mut frontend::Frontend) -> Result<(), Box<d
     Ok(())
 }
 
-fn main() -> Result<(), Box<dyn std::error::Error>> {
+fn main1() -> Result<(), Box<dyn std::error::Error>> {
     let mut frontend = frontend::Frontend::new();
     frontend.init();
     let mut map = map::Map::new(INITIAL_ZOOM, INITIAL_LAT, INITIAL_LON, PIXEL_SCALE as f32);
@@ -52,4 +52,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     frontend.close();
     Ok(())
+}
+
+fn main() {
+    let spidey_pins = backend::download_spidey_pins(SPIDEY_PIN_SOURCE);
 }
