@@ -1,42 +1,121 @@
-use std::io::{ self, Write };
-use crossterm::{ terminal, QueueableCommand, cursor };
+use std::{
+    io::{self, Stdout, Write},
+    time::Duration
+};
+use crossterm::{
+    event::{KeyCode, read, poll, Event},
+    terminal::{self, WindowSize},
+    QueueableCommand,
+    cursor,
+    style
+};
+use crate::{map, buffer};
 
 pub struct Frontend {
-    stdout: io::Stdout,
-    width: u16,
-    height: u16,
-    columns: u16,
-    rows: u16
+    pub width: u16,
+    pub height: u16,
+    pub columns: u16,
+    pub rows: u16,
+    pub stdout: Stdout
+}
+
+pub enum ChangesType {
+    Change(Changes),
+    None,
+    Quit
+}
+
+pub struct Changes {
+    pub coord: Option<(f32, f32)>,
+    pub zoom: Option<u32>
 }
 
 impl Frontend {
     pub fn new() -> Self {
-        let terminal::WindowSize{ width, height, rows, columns } = terminal::window_size().unwrap();
+        let WindowSize {width, height, rows, columns} = terminal::window_size().unwrap();
         let stdout = io::stdout();
         Frontend {
-            stdout: stdout,
             width: width,
             height: height,
             columns: columns,
-            rows: rows
+            rows: rows,
+            stdout: stdout
         }
     }
 
-    fn flush(&mut self) {
-        self.stdout.flush();
-    }
-
     pub fn init(&mut self) {
-        terminal::enable_raw_mode();
+        terminal::enable_raw_mode().unwrap();
         self.stdout.queue(cursor::Hide).unwrap();
         self.flush();
     }
 
-    pub fn close(&mut self) {
-        terminal::disable_raw_mode();
-        self.stdout.queue(cursor::MoveTo(0, 0)).unwrap();
+    pub fn on_event(&self, max_zoom: u32, map: &map::Map) -> ChangesType {
+        if poll(Duration::from_millis(100)).unwrap() {
+            let mut changes = Changes {
+                coord: None,
+                zoom: None
+            };
+            let mut quit = false;
+
+            let move_by = ((max_zoom + 1) - map.zoom) as f32 / 5.0;
+
+            match read().unwrap() {
+                Event::Key(event) => match event.code {
+                    KeyCode::Up | KeyCode::Char('k') => changes.coord = Some((map.lat + move_by, map.lon)),
+                    KeyCode::Down | KeyCode::Char('j') => changes.coord = Some((map.lat - move_by, map.lon)),
+                    KeyCode::Left | KeyCode::Char('h') => changes.coord = Some((map.lat, map.lon - move_by)),
+                    KeyCode::Right | KeyCode::Char('l') => changes.coord = Some((map.lat, map.lon + move_by)),
+                    KeyCode::Char('a') => changes.zoom = Some(map.zoom + 1),
+                    KeyCode::Char('z') => changes.zoom = Some(map.zoom - 1),
+                    KeyCode::Char('q') => quit = true,
+                    _ => ()
+                }
+                _ => ()
+            };
+
+            if changes.coord.is_some() | changes.zoom.is_some() {
+                ChangesType::Change(changes)
+            } else if quit {
+                ChangesType::Quit
+            } else {
+                ChangesType::None
+            }
+        } else {
+            ChangesType::None
+        }
+    }
+
+    pub fn recalculate_window_size(&mut self) {
+        let WindowSize {width, height, rows, columns} = terminal::window_size().unwrap();
+        self.width = width;
+        self.height = height;
+        self.rows = rows;
+        self.columns = columns;
+    }
+
+    pub fn render_buffer(&mut self, buffer: Vec<buffer::TerminalVal>) {
+        for term_val in buffer {
+            let (x, y) = term_val.coord;
+            self.stdout
+                .queue(cursor::MoveTo(x as u16, y as u16)).unwrap()
+                .queue(style::Print(term_val.value)).unwrap();
+        }
+    }
+
+    pub fn clear(&mut self) {
         self.stdout.queue(terminal::Clear(terminal::ClearType::All)).unwrap();
+    }
+
+    pub fn flush(&mut self) {
+        self.stdout.flush().unwrap();
+    }
+
+    pub fn close(&mut self) {
+        self.stdout.queue(cursor::MoveTo(0,0)).unwrap();
         self.stdout.queue(cursor::Show).unwrap();
-        self.flush();
+        self.stdout.flush().unwrap();
+        self.stdout.queue(terminal::Clear(terminal::ClearType::All)).unwrap();
+        terminal::disable_raw_mode().unwrap();
     }
 }
+
