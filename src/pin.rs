@@ -1,4 +1,6 @@
 use json;
+use crate::buffer;
+use std::f32::consts::PI;
 
 #[derive(Debug)]
 pub struct WatchPartyPin {
@@ -217,3 +219,42 @@ pub fn parse_json(json_str: String) -> Vec<SpideyPin> {
     spidey_pins
 }
 
+pub fn ll_to_tile_pos(zoom: u32, lat: f32, lon: f32) -> (f32, f32) {
+    let lat_rad = lat.to_radians();
+    let n = 2_u32.pow(zoom) as f32; // n*n is number of tiles
+    let x_tile = n * ((lon + 180.0) / 360.0);
+    let y_tile = n * (1.0 - ((lat_rad.tan() + (1.0/lat_rad.cos())).ln() / PI)) / 2.0;
+
+    (x_tile, y_tile)
+}
+
+pub fn transform_visible_pins_to_buffer(width: f32, height: f32, columns: f32, rows: f32, spidey_pins: &Vec<SpideyPin>, zoom: u32, center_tile_pos: (f32, f32), pixel_scale: f32, braille_buffer: &mut buffer::BrailleBuffer) {
+    let pixel_to_col_ratio = columns / width;
+    let pixel_to_row_ratio = rows / height;
+
+    for pin in spidey_pins {
+        let pin_tile_pos = ll_to_tile_pos(zoom, pin.lat, pin.lng);
+        let relative_pos = (pin_tile_pos.0 - center_tile_pos.0, pin_tile_pos.1 - center_tile_pos.1);
+        let relative_pos = (relative_pos.0*pixel_scale, relative_pos.1*pixel_scale);
+        let space_between_pin_and_border = (width/2.0 + relative_pos.0, height/2.0 + relative_pos.1);
+        // rmv this condition and get all the points in the corner kinda like can be used to
+        // show that there is a point in that direction..
+        if space_between_pin_and_border.0 > 0.0 && space_between_pin_and_border.1 > 0.0 && space_between_pin_and_border.0 < width && space_between_pin_and_border.1 < height {
+            let pin_term_pos = (space_between_pin_and_border.0*pixel_to_col_ratio, space_between_pin_and_border.1*pixel_to_row_ratio);
+            let pin_term_pos = (pin_term_pos.0 as u32, pin_term_pos.1 as u32);
+
+            let color = match pin.data {
+                SpideyPinType::WatchParty(_)  => (255, 0, 0),
+                SpideyPinType::Trailer(_)     => (255, 255, 255),
+                SpideyPinType::Confirmed(_)   => (0, 128, 0),
+                SpideyPinType::Rumored(ref r) => match r {
+                    RumoredPin => (0, 0, 255),
+                    ConfirmedRumoredPin => (56, 93, 56),
+                },
+                SpideyPinType::None => (0, 0, 0)
+            };
+
+            braille_buffer.append_pin('●', pin_term_pos, color);
+        }
+    }
+}

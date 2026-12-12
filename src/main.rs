@@ -14,35 +14,7 @@ fn render(map: &map::Map, frontend: &mut frontend::Frontend, spidey_pins: &Vec<p
     let visible_tiles = map.read_visible_tile_files(dl_dir, visible_tile_positions);
     map.transform_visible_tiles_to_buffer(visible_tiles, center_tile_pos, &mut braille_buffer, TILE_EXTENT as f32, frontend.width, frontend.height, frontend.rows, frontend.columns);
 
-    let width = frontend.width as f32;
-    let height = frontend.height as f32;
-    let pixel_to_col_ratio = frontend.columns as f32 / width;
-    let pixel_to_row_ratio = frontend.rows as f32 / height;
-    for pin in spidey_pins {
-        let pin_tile_pos = map.ll_to_tile_pos(map.zoom, pin.lat, pin.lng);
-        let relative_pos = (pin_tile_pos.0 - center_tile_pos.0, pin_tile_pos.1 - center_tile_pos.1);
-        let relative_pos = (relative_pos.0*map.pixel_scale, relative_pos.1*map.pixel_scale);
-        let space_between_pin_and_border = (width/2.0 + relative_pos.0, height/2.0 + relative_pos.1);
-        // rmv this condition and get all the points in the corner kinda like can be used to
-        // show that there is a point in that direction..
-        if space_between_pin_and_border.0 > 0.0 && space_between_pin_and_border.1 > 0.0 && space_between_pin_and_border.0 < width && space_between_pin_and_border.1 < height {
-            let pin_term_pos = (space_between_pin_and_border.0*pixel_to_col_ratio, space_between_pin_and_border.1*pixel_to_row_ratio);
-            let pin_term_pos = (pin_term_pos.0 as u32, pin_term_pos.1 as u32);
-
-            let color = match pin.data {
-                pin::SpideyPinType::WatchParty(_)  => (255, 0, 0),
-                pin::SpideyPinType::Trailer(_)     => (255, 255, 255),
-                pin::SpideyPinType::Confirmed(_)   => (0, 128, 0),
-                pin::SpideyPinType::Rumored(ref r) => match r {
-                    RumoredPin => (0, 0, 255),
-                    ConfirmedRumoredPin => (56, 93, 56),
-                },
-                pin::SpideyPinType::None           => (0, 0, 0)
-            };
-
-            braille_buffer.append_pin('●', pin_term_pos, color);
-        }
-    }
+    pin::transform_visible_pins_to_buffer(frontend.width as f32, frontend.height as f32, frontend.columns as f32, frontend.rows as f32, spidey_pins, map.zoom, center_tile_pos, map.pixel_scale, &mut braille_buffer);
 
     frontend.clear();
     frontend.render_buffer(braille_buffer.buffer);
