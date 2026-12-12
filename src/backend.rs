@@ -70,21 +70,79 @@ pub fn create_and_get_dl_dir(zoom:u32) -> PathBuf {
     dl_dir
 }
 
-pub struct SpideyPin {
-    pub id: String,
-    pub pin_type: String,
-    pub imageSrc : String,
-    pub cardThumbImg: String,
-    pub contentCreatorImg: String,
-    pub msgCenterTickerMsg: String,
-    pub watchPartyCopy: String,
-    pub watchPartyCtaText: String,
-    pub watchPartyLink: String,
-    pub lat: f32,
-    pub lng: f32,
-    pub title: String,
-    pub url: String,
-    pub createdAt: String
+#[derive(Debug)]
+pub struct WatchPartyPin {
+    pub id                    : Option<String>,
+    pub image_src             : Option<String>,
+    pub card_thumb_img        : Option<String>,
+    pub content_creator_img   : Option<String>,
+    pub msg_center_ticker_msg : Option<String>,
+    pub watch_party_copy      : Option<String>,
+    pub watch_party_cta_text  : Option<String>,
+    pub watch_party_link      : Option<String>,
+    pub lat                   : Option<f32>,
+    pub lng                   : Option<f32>,
+    pub title                 : Option<String>,
+    pub url                   : Option<String>,
+    pub created_at            : Option<String>
+}
+
+#[derive(Debug)]
+pub struct TrailerPin {
+    pub id                    : Option<String>,
+    pub image_src             : Option<String>,
+    pub card_thumb_img        : Option<String>,
+    pub lat                   : Option<f32>,
+    pub lng                   : Option<f32>,
+    pub title                 : Option<String>,
+    pub trailer_src           : Option<String>,
+    pub url                   : Option<String>,
+    pub created_at            : Option<String>
+}
+
+#[derive(Debug)]
+pub struct ConfirmedPin {
+    pub id                     : Option<String>,
+    pub image_src              : Option<String>,
+    pub card_thumb_img         : Option<String>,
+    pub lat                    : Option<f32>,
+    pub lng                    : Option<f32>,
+    pub title                  : Option<String>,
+    pub light_box_media_source : Option<String>,
+    pub url                    : Option<String>,
+    pub created_at             : Option<String>
+}
+
+#[derive(Debug)]
+pub struct RumoredPin {
+    pub id                    : Option<String>,
+    pub card_thumb_img        : Option<String>,
+    pub image_src             : Option<String>,
+    pub display_location      : Option<String>,
+    pub lat                   : Option<f32>,
+    pub lng                   : Option<f32>,
+    pub title                 : Option<String>,
+    pub url                   : Option<String>,
+    pub created_at            : Option<String>,
+    pub fan_x_handle          : Option<String>,
+    pub x_msg                 : Option<String>
+}
+
+#[derive(Debug)]
+pub enum SpideyPin {
+    WatchParty(WatchPartyPin),
+    Trailer(TrailerPin),
+    Confirmed(ConfirmedPin),
+    Rumored(RumoredPin),
+    None
+}
+
+fn to_string(v: &json::JsonValue) -> Option<String> {
+    let s = v.as_str();
+    if let Some(s) = s {
+        return Some(s.to_string());
+    }
+    None
 }
 
 pub fn download_spidey_pins(spidey_pins_source: &str) -> Vec<SpideyPin> {
@@ -93,24 +151,61 @@ pub fn download_spidey_pins(spidey_pins_source: &str) -> Vec<SpideyPin> {
 
     let mut spidey_pins: Vec<SpideyPin> = vec!();
     for pin in data_json["spideyPins"].members() {
-        let pin = SpideyPin {
-            id: pin["id"].to_string(),
-            pin_type: pin["pin_type"].to_string(),
-            imageSrc: pin["imageSrc"].to_string(),
-            cardThumbImg: pin["cardThumbImg"].to_string(),
-            contentCreatorImg: pin["contentCreatorImg"].to_string(),
-            msgCenterTickerMsg: pin["msgCenterTickerMsg"].to_string(),
-            watchPartyCopy: pin["watchPartyCopy"].to_string(),
-            watchPartyCtaText: pin["watchPartyCtaText"].to_string(),
-            watchPartyLink: pin["watchPartyLink"].to_string(),
-            lat: pin["lat"].as_f32().unwrap(),
-            lng: pin["lng"].as_f32().unwrap(),
-            title: pin["title"].to_string(),
-            url: pin["url"].to_string(),
-            createdAt: pin["createdAt"].to_string(),
+        let pin_type = pin["pinType"].as_str().unwrap();
+        let pin = match pin_type {
+            "watchParty" => SpideyPin::WatchParty( WatchPartyPin {
+                id                    : to_string(&pin["id"]),
+                image_src             : to_string(&pin["imageSrc"]),
+                card_thumb_img        : to_string(&pin["cardThumbImg"]),
+                content_creator_img   : to_string(&pin["contentCreatorName"]),
+                msg_center_ticker_msg : to_string(&pin["msgCenterTickerMsg"]),
+                watch_party_copy      : to_string(&pin["watchPartyCopy"]),
+                watch_party_cta_text  : to_string(&pin["watchPartyCtaText"]),
+                watch_party_link      : to_string(&pin["watchPartyLink"]),
+                lat                   : pin["lat"].as_f32(),
+                lng                   : pin["lng"].as_f32(),
+                title                 : to_string(&pin["title"]),
+                url                   : to_string(&pin["url"]),
+                created_at            : to_string(&pin["createdAt"])
+            }),
+            "trailer" => SpideyPin::Trailer( TrailerPin {
+                id                    : to_string(&pin["id"]),
+                image_src             : to_string(&pin["imageSrc"]),
+                card_thumb_img        : to_string(&pin["cardThumbImg"]),
+                lat                   : pin["lat"].as_f32(),
+                lng                   : pin["lng"].as_f32(),
+                title                 : to_string(&pin["title"]),
+                trailer_src           : to_string(&pin["trailerSrc"]),
+                url                   : to_string(&pin["url"]),
+                created_at            : to_string(&pin["createdAt"])
+            }),
+            "confirmed" => SpideyPin::Confirmed( ConfirmedPin {
+                id                     : to_string(&pin["id"]),
+                image_src              : to_string(&pin["imageSrc"]),
+                card_thumb_img         : to_string(&pin["cardThumbImg"]),
+                lat                    : pin["lat"].as_f32(),
+                lng                    : pin["lng"].as_f32(),
+                title                  : to_string(&pin["title"]),
+                light_box_media_source : to_string(&pin["lightBoxMediaSource"]),
+                url                    : to_string(&pin["url"]),
+                created_at             : to_string(&pin["createdAt"])
+            }),
+            "rumored" => SpideyPin::Rumored( RumoredPin {
+                id                    : to_string(&pin["id"]),
+                card_thumb_img        : to_string(&pin["cardThumbImg"]),
+                image_src             : to_string(&pin["imageSrc"]),
+                display_location      : to_string(&pin["displayLocation"]),
+                lat                   : pin["lat"].as_f32(),
+                lng                   : pin["lng"].as_f32(),
+                title                 : to_string(&pin["title"]),
+                url                   : to_string(&pin["url"]),
+                created_at            : to_string(&pin["createdAt"]),
+                fan_x_handle          : to_string(&pin["fanXHandle"]),
+                x_msg                 : to_string(&pin["x_msg"])
+            }),
+            _ => SpideyPin::None        
         };
-        spidey_pins.push(pin)
+        spidey_pins.push(pin)           
     }
-    
     spidey_pins
 }
