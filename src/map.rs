@@ -179,7 +179,6 @@ impl Map {
         let pixel_to_col_ratio = cols as f32/width as f32;
         let pixel_to_row_ratio = rows as f32/height as f32;
 
-        // let visible_tiles = vec!(&visible_tiles[1]); // TEMP
         for visible_tile in visible_tiles {
             let Tile {pos, features} = visible_tile;
 
@@ -190,13 +189,6 @@ impl Map {
 
             let (left_pos, top_pos) = self.calculate_stuff_on_each_visible_tile(pos, non_acc_center_tile_pos, center_paddings, half_width, half_height, pixel_to_col_ratio, pixel_to_row_ratio);
 
-            /* Things:
-             * "extent" in TileJSON: smwhat like bound, in epsg:3857(meter), tells us total area it covers: 
-             *                          [min_x, min_y, max_x, max_y]
-             * "extent" in mvt: it means the internal coordinate system of the tile in which its
-             * x and y divides itself in 4096 chunks, top left is 0,0 and bottom right is 4096, 4096
-             */
-            // let features = vec!(<Feature as Clone>::clone(&features[0]), <Feature as Clone>::clone(&features[1])); // TEMP
             for feature in features {
                 match feature.geometry {
                     geo_types::Geometry::MultiPolygon(ref multi_polygon) => {

@@ -2,6 +2,7 @@ mod frontend;
 mod backend;
 mod buffer;
 mod map;
+mod pin;
 mod config; use config::*;
 
 fn render(map: &map::Map, frontend: &mut frontend::Frontend) -> Result<(), Box<dyn std::error::Error>> {
@@ -20,40 +21,46 @@ fn render(map: &map::Map, frontend: &mut frontend::Frontend) -> Result<(), Box<d
     Ok(())
 }
 
-fn main1() -> Result<(), Box<dyn std::error::Error>> {
+fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut frontend = frontend::Frontend::new();
-    frontend.init();
+    // frontend.init();
     let mut map = map::Map::new(INITIAL_ZOOM, INITIAL_LAT, INITIAL_LON, PIXEL_SCALE as f32);
-    render(&map, &mut frontend)?; // first render
 
-    loop {
-        let changes_type = frontend.on_event(MAX_ZOOM, &map);
-        match changes_type {
-            frontend::ChangesType::Change(changes) => {
-                if let Some(coord) = changes.coord {
-                    map.lat = coord.0;
-                    map.lon = coord.1;
-                }
-                if let Some(zoom) = changes.zoom {
-                    if zoom <= MAX_ZOOM {
-                        map.zoom = zoom
-                    }
-                    // else max zoom reached
-                }
+    let json_str = backend::get_req(SPIDEY_PIN_SOURCE);
+    let spidey_pins = pin::parse_json(json_str);
 
-                // NOTE: here we haven't explicitely did resize event as that would take much
-                // resource everytime, instead when other events happen, it recalculates
-                frontend.recalculate_window_size();
-                render(&map, &mut frontend)?;
-            },
-            frontend::ChangesType::Quit => break,
-            frontend::ChangesType::None => ()
-        }
-    }
-    frontend.close();
+    // for pin in spidey_pins {
+    //     println!("{:?}", pin);
+    //     println!("--------------------");
+    // }
+
+    // render(&map, &mut frontend)?; // first render
+
+    // loop {
+    //     let changes_type = frontend.on_event(MAX_ZOOM, &map);
+    //     match changes_type {
+    //         frontend::ChangesType::Change(changes) => {
+    //             if let Some(coord) = changes.coord {
+    //                 map.lat = coord.0;
+    //                 map.lon = coord.1;
+    //             }
+    //             if let Some(zoom) = changes.zoom {
+    //                 if zoom <= MAX_ZOOM {
+    //                     map.zoom = zoom
+    //                 }
+    //                 // else max zoom reached
+    //             }
+
+    //             // NOTE: here we haven't explicitely did resize event as that would take much
+    //             // resource everytime, instead when other events happen, it recalculates
+    //             frontend.recalculate_window_size();
+    //             render(&map, &mut frontend)?;
+    //         },
+    //         frontend::ChangesType::Quit => break,
+    //         frontend::ChangesType::None => ()
+    //     }
+    // }
+    // frontend.close();
     Ok(())
 }
 
-fn main() {
-    let spidey_pins = backend::download_spidey_pins(SPIDEY_PIN_SOURCE);
-}
