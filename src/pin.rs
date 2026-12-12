@@ -13,8 +13,6 @@ pub struct WatchPartyPin {
     pub watch_party_save_date_icons : Option<String>,
     pub watch_party_copy      : Option<String>,
     pub watch_party_cta_text  : Option<String>,
-    pub lat                   : Option<f32>,
-    pub lng                   : Option<f32>,
     pub title                 : Option<String>,
     pub url                   : Option<String>,
     pub created_at            : Option<String>,
@@ -26,8 +24,6 @@ pub struct TrailerPin {
     pub id                    : Option<String>,
     pub image_src             : Option<String>,
     pub card_thumb_img        : Option<String>,
-    pub lat                   : Option<f32>,
-    pub lng                   : Option<f32>,
     pub title                 : Option<String>,
     pub trailer_src           : Option<String>,
     pub url                   : Option<String>,
@@ -39,8 +35,6 @@ pub struct ConfirmedPin {
     pub id                     : Option<String>,
     pub image_src              : Option<String>,
     pub card_thumb_img         : Option<String>,
-    pub lat                    : Option<f32>,
-    pub lng                    : Option<f32>,
     pub title                  : Option<String>,
     pub pano_ticker_msg        : Option<String>, 
     pub google_maps_embed_pano_url : Option<Vec<String>>, // in og data, we had str and arr, here we make arr only(normalize kinda)
@@ -59,8 +53,6 @@ pub struct RumoredPin {
     pub lightbox_images      : Option<Vec<String>>,
     pub location              : Option<String>,
     pub display_location      : Option<String>,
-    pub lat                   : Option<f32>,
-    pub lng                   : Option<f32>,
     pub title                 : Option<String>,
     pub url                   : Option<String>,
     pub created_at            : Option<String>,
@@ -78,8 +70,6 @@ pub struct ConfirmedRumoredPin {
     pub lightbox_images       : Option<Vec<String>>,
     pub location              : Option<String>,
     pub display_location      : Option<String>,
-    pub lat                   : Option<f32>,
-    pub lng                   : Option<f32>,
     pub title                 : Option<String>,
     pub url                   : Option<String>,
     pub created_at            : Option<String>,
@@ -92,16 +82,24 @@ pub struct ConfirmedRumoredPin {
 #[derive(Debug)]
 pub enum RumoredPinType {
     RumoredPin(RumoredPin),
-    ConfirmedRumoredPin(ConfirmedRumoredPin) // was rumored but now confirmed sob
+    ConfirmedRumoredPin(ConfirmedRumoredPin)
 }
 
 #[derive(Debug)]
-pub enum SpideyPin {
+pub enum SpideyPinType {
     WatchParty(WatchPartyPin),
     Trailer(TrailerPin),
     Confirmed(ConfirmedPin),
     Rumored(RumoredPinType),
     None
+}
+
+// TODO: names are misleading, fix pls
+#[derive(Debug)]
+pub struct SpideyPin {
+    pub lat: f32,
+    pub lng: f32,
+    pub data: SpideyPinType
 }
 
 fn to_string(v: &json::JsonValue) -> Option<String> {
@@ -118,8 +116,8 @@ pub fn parse_json(json_str: String) -> Vec<SpideyPin> {
     let mut spidey_pins: Vec<SpideyPin> = vec!();
     for pin in data_json["spideyPins"].members() {
         let pin_type = pin["pinType"].as_str().unwrap();
-        let pin = match pin_type {
-            "watchParty" => SpideyPin::WatchParty( WatchPartyPin {
+        let pin_data = match pin_type {
+            "watchParty" => SpideyPinType::WatchParty( WatchPartyPin {
                 id                    : to_string(&pin["id"]),
                 image_src             : to_string(&pin["imageSrc"]),
                 card_thumb_img        : to_string(&pin["cardThumbImg"]),
@@ -131,30 +129,24 @@ pub fn parse_json(json_str: String) -> Vec<SpideyPin> {
                 watch_party_save_date_icons : to_string(&pin["watchPartySaveDateIcons"]),
                 watch_party_copy      : to_string(&pin["watchPartyCopy"]),
                 watch_party_cta_text  : to_string(&pin["watchPartyCtaText"]),
-                lat                   : pin["lat"].as_f32(),
-                lng                   : pin["lng"].as_f32(),
                 title                 : to_string(&pin["title"]),
                 url                   : to_string(&pin["url"]),
                 created_at            : to_string(&pin["createdAt"]),
                 hidden                : if let Some(b_v) = pin["hidden"].as_bool() { Some(b_v) } else {None}
             }),
-            "trailer" => SpideyPin::Trailer( TrailerPin {
+            "trailer" => SpideyPinType::Trailer( TrailerPin {
                 id                    : to_string(&pin["id"]),
                 image_src             : to_string(&pin["imageSrc"]),
                 card_thumb_img        : to_string(&pin["cardThumbImg"]),
-                lat                   : pin["lat"].as_f32(),
-                lng                   : pin["lng"].as_f32(),
                 title                 : to_string(&pin["title"]),
                 trailer_src           : to_string(&pin["trailerSrc"]),
                 url                   : to_string(&pin["url"]),
                 created_at            : to_string(&pin["createdAt"])
             }),
-            "confirmed" => SpideyPin::Confirmed( ConfirmedPin {
+            "confirmed" => SpideyPinType::Confirmed( ConfirmedPin {
                 id                     : to_string(&pin["id"]),
                 image_src              : to_string(&pin["imageSrc"]),
                 card_thumb_img         : to_string(&pin["cardThumbImg"]),
-                lat                    : pin["lat"].as_f32(),
-                lng                    : pin["lng"].as_f32(),
                 title                  : to_string(&pin["title"]),
                 pano_ticker_msg        : to_string(&pin["panoTickerMsg"]),
                 google_maps_embed_pano_url : {
@@ -178,7 +170,7 @@ pub fn parse_json(json_str: String) -> Vec<SpideyPin> {
                 hidden                 : if let Some(b_v) = pin["hidden"].as_bool() { Some(b_v) } else {None}
             }),
             "rumored" => match to_string(&pin["pinTypeOverride"]) {
-                Some(_) => SpideyPin::Rumored( RumoredPinType::ConfirmedRumoredPin( ConfirmedRumoredPin { // pin_type_override
+                Some(_) => SpideyPinType::Rumored( RumoredPinType::ConfirmedRumoredPin( ConfirmedRumoredPin { // pin_type_override
                     id                 : to_string(&pin["id"]),
                     card_thumb_img     : to_string(&pin["cardThumbImg"]),
                     image_src          : to_string(&pin["imageSrc"]),
@@ -191,8 +183,6 @@ pub fn parse_json(json_str: String) -> Vec<SpideyPin> {
                     },
                     location           : to_string(&pin["location"]),
                     display_location   : to_string(&pin["displayLocation"]),
-                    lat                : pin["lat"].as_f32(),
-                    lng                : pin["lng"].as_f32(),
                     title              : to_string(&pin["title"]),
                     url                : to_string(&pin["url"]),
                     created_at         : to_string(&pin["createdAt"]),
@@ -200,7 +190,7 @@ pub fn parse_json(json_str: String) -> Vec<SpideyPin> {
                     x_msg              : to_string(&pin["x_msg"]),
                     hidden             : if let Some(b_v) = pin["hidden"].as_bool() { Some(b_v) } else { None }
                 })),
-                None    => SpideyPin::Rumored( RumoredPinType::RumoredPin( RumoredPin {
+                None    => SpideyPinType::Rumored( RumoredPinType::RumoredPin( RumoredPin {
                     id                 : to_string(&pin["id"]),
                     card_thumb_img     : to_string(&pin["cardThumbImg"]),
                     image_src          : to_string(&pin["imageSrc"]),
@@ -213,8 +203,6 @@ pub fn parse_json(json_str: String) -> Vec<SpideyPin> {
                     },
                     location           : to_string(&pin["location"]),
                     display_location   : to_string(&pin["displayLocation"]),
-                    lat                : pin["lat"].as_f32(),
-                    lng                : pin["lng"].as_f32(),
                     title              : to_string(&pin["title"]),
                     url                : to_string(&pin["url"]),
                     created_at         : to_string(&pin["createdAt"]),
@@ -223,9 +211,16 @@ pub fn parse_json(json_str: String) -> Vec<SpideyPin> {
                     hidden             : if let Some(b_v) = pin["hidden"].as_bool() { Some(b_v) } else { None }
                 })),
             },
-            _ => SpideyPin::None
+            _ => SpideyPinType::None
         };
-        spidey_pins.push(pin)           
+
+        let pin_struct = SpideyPin {
+            lng : pin["lng"].as_f32().unwrap(),
+            lat : pin["lat"].as_f32().unwrap(),
+            data: pin_data
+        };
+
+        spidey_pins.push(pin_struct)
     }
     spidey_pins
 }
