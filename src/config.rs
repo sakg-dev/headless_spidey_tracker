@@ -13,5 +13,5 @@ pub const PIXEL_SCALE:u32 = 256;
 pub const MAX_LINE_COORD:i32 = 99;
 pub const MAX_LINE_COORD_NEGATIVE:i32 = -99;
 
-pub const EVENTS_SOURCE:&str = "https://spideytracker.net/intl/in/data/events.php?region=IN";
+pub const _EVENTS_SOURCE:&str = "https://spideytracker.net/intl/in/data/events.php?region=IN";
 pub const SPIDEY_PIN_SOURCE:&str = "https://spideytracker.net/intl/in/data/main.json";

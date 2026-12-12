@@ -4,6 +4,6 @@
 
 ### Tasks:
 - [x] Interactive map:
-- [ ] Identify and fetch all the datas spideytracker.net using
+- [x] Identify and fetch all the datas spideytracker.net using
 - [ ] Show the datas in map
 - [ ] Make panel and open it when clicked

@@ -2,11 +2,11 @@ mod frontend;
 mod backend;
 mod buffer;
 mod map;
-mod pin;
+mod pin; use pin::{SpideyPin};
 mod config; use config::*;
 
-fn render(map: &map::Map, frontend: &mut frontend::Frontend) -> Result<(), Box<dyn std::error::Error>> {
-    let center_tile_pos = map.ll_to_tile_pos();
+fn render(map: &map::Map, frontend: &mut frontend::Frontend, spidey_pins: Vec<pin::SpideyPin>) -> Result<(), Box<dyn std::error::Error>> {
+    let center_tile_pos = map.ll_to_tile_pos(map.zoom, map.lat, map.lon);
     let visible_tile_positions = map.get_visible_tile_positions(center_tile_pos, frontend.width as f32, frontend.height as f32);
     let dl_dir = backend::download_visible_tile_files(&visible_tile_positions, map.zoom, TILE_SOURCE, DOWNLOAD_TIMEOUT, PARALLEL_DOWNLOAD_LIMIT);
     let mut braille_buffer = buffer::BrailleBuffer::new();
@@ -14,9 +14,28 @@ fn render(map: &map::Map, frontend: &mut frontend::Frontend) -> Result<(), Box<d
     let visible_tiles = map.read_visible_tile_files(dl_dir, visible_tile_positions);
     map.transform_visible_tiles_to_buffer(visible_tiles, center_tile_pos, &mut braille_buffer, TILE_EXTENT as f32, frontend.width, frontend.height, frontend.rows, frontend.columns);
 
-    frontend.clear();
-    frontend.render_buffer(braille_buffer.buffer);
-    frontend.flush();
+    for pin in spidey_pins {
+        match pin {
+            SpideyPin::WatchParty(party_pin) => {
+                let pin_tile_pos = map.ll_to_tile_pos(map.zoom, party_pin.lat.unwrap(), party_pin.lng.unwrap());
+                let mut relative_pos = (pin_tile_pos.0 - center_tile_pos.0, pin_tile_pos.1 - center_tile_pos.1);
+                if relative_pos.0<0.0 {relative_pos.0 *= -1.0}; if relative_pos.1<0.0 {relative_pos.1 *= -1.0};
+                let relative_pos = (relative_pos.0*map.pixel_scale, relative_pos.1*map.pixel_scale);
+                let a = ((frontend.width/2) as f32 - relative_pos.0, (frontend.height/2) as f32 - relative_pos.1);
+                if a.0>0.0 && a.1>0.0 {
+                    // println!("{:?}", String::from("●").as_bytes());
+                }
+            },
+            SpideyPin::Trailer(TrailerPin) => (),
+            SpideyPin::Confirmed(ConfirmedPin) => (),
+            SpideyPin::Rumored(RumoredPin) => (),
+            _ => ()
+        }
+    }
+
+    // frontend.clear();
+    // frontend.render_buffer(braille_buffer.buffer);
+    // frontend.flush();
 
     Ok(())
 }
@@ -29,12 +48,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let json_str = backend::get_req(SPIDEY_PIN_SOURCE);
     let spidey_pins = pin::parse_json(json_str);
 
-    // for pin in spidey_pins {
-    //     println!("{:?}", pin);
-    //     println!("--------------------");
-    // }
-
-    // render(&map, &mut frontend)?; // first render
+    render(&map, &mut frontend, spidey_pins)?; // first render
 
     // loop {
     //     let changes_type = frontend.on_event(MAX_ZOOM, &map);

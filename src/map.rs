@@ -33,10 +33,10 @@ impl Map {
         }
     }
 
-    pub fn ll_to_tile_pos(&self) -> (f32, f32) {
-        let lat_rad = self.lat.to_radians();
-        let n = 2_u32.pow(self.zoom) as f32; // n*n is number of tiles
-        let x_tile = n * ((self.lon + 180.0) / 360.0);
+    pub fn ll_to_tile_pos(&self, zoom: u32, lat: f32, lon: f32) -> (f32, f32) {
+        let lat_rad = lat.to_radians();
+        let n = 2_u32.pow(zoom) as f32; // n*n is number of tiles
+        let x_tile = n * ((lon + 180.0) / 360.0);
         let y_tile = n * (1.0 - ((lat_rad.tan() + (1.0/lat_rad.cos())).ln() / PI)) / 2.0;
 
         (x_tile, y_tile)
