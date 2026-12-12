@@ -64,6 +64,15 @@ impl BrailleBuffer {
         self.buffer.push(start_terminal_val);
         self.buffer.push(end_terminal_val);
     }
+
+    pub fn append_pin(&mut self, symbol: char, term_pos: (u32, u32)) {
+        let term_val = TerminalVal {
+            value: symbol,
+            coord: term_pos
+        };
+
+        self.buffer.push(term_val);
+    }
 }
 
 pub fn choose_braille_symbol(line_vector:(i32, i32)) -> (char, char) {

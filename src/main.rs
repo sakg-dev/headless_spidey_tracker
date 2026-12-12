@@ -5,7 +5,7 @@ mod map;
 mod pin; use pin::{SpideyPin};
 mod config; use config::*;
 
-fn render(map: &map::Map, frontend: &mut frontend::Frontend, spidey_pins: Vec<pin::SpideyPin>) -> Result<(), Box<dyn std::error::Error>> {
+fn render(map: &map::Map, frontend: &mut frontend::Frontend, spidey_pins: &Vec<pin::SpideyPin>) -> Result<(), Box<dyn std::error::Error>> {
     let center_tile_pos = map.ll_to_tile_pos(map.zoom, map.lat, map.lon);
     let visible_tile_positions = map.get_visible_tile_positions(center_tile_pos, frontend.width as f32, frontend.height as f32);
     let dl_dir = backend::download_visible_tile_files(&visible_tile_positions, map.zoom, TILE_SOURCE, DOWNLOAD_TIMEOUT, PARALLEL_DOWNLOAD_LIMIT);
@@ -15,15 +15,21 @@ fn render(map: &map::Map, frontend: &mut frontend::Frontend, spidey_pins: Vec<pi
     map.transform_visible_tiles_to_buffer(visible_tiles, center_tile_pos, &mut braille_buffer, TILE_EXTENT as f32, frontend.width, frontend.height, frontend.rows, frontend.columns);
 
     for pin in spidey_pins {
+        let pixel_to_col_ratio = frontend.columns as f32 / frontend.width as f32;
+        let pixel_to_row_ratio = frontend.rows as f32 / frontend.height as f32;
+
         match pin {
             SpideyPin::WatchParty(party_pin) => {
                 let pin_tile_pos = map.ll_to_tile_pos(map.zoom, party_pin.lat.unwrap(), party_pin.lng.unwrap());
                 let mut relative_pos = (pin_tile_pos.0 - center_tile_pos.0, pin_tile_pos.1 - center_tile_pos.1);
-                if relative_pos.0<0.0 {relative_pos.0 *= -1.0}; if relative_pos.1<0.0 {relative_pos.1 *= -1.0};
+                if relative_pos.0<0.0 {relative_pos.0 *= -1.0};
+                if relative_pos.1<0.0 {relative_pos.1 *= -1.0};
                 let relative_pos = (relative_pos.0*map.pixel_scale, relative_pos.1*map.pixel_scale);
-                let a = ((frontend.width/2) as f32 - relative_pos.0, (frontend.height/2) as f32 - relative_pos.1);
-                if a.0>0.0 && a.1>0.0 {
-                    // println!("{:?}", String::from("●").as_bytes());
+                let space_between_pin_and_border = ((frontend.width/2) as f32 - relative_pos.0, (frontend.height/2) as f32 - relative_pos.1);
+                if space_between_pin_and_border.0 > 0.0 && space_between_pin_and_border.1 > 0.0 {
+                    let pin_term_pos = (space_between_pin_and_border.0*pixel_to_col_ratio, space_between_pin_and_border.1*pixel_to_row_ratio);
+                    let mut pin_term_pos = (pin_term_pos.0 as u32, pin_term_pos.1 as u32);
+                    braille_buffer.append_pin('●', pin_term_pos);
                 }
             },
             SpideyPin::Trailer(TrailerPin) => (),
@@ -33,48 +39,48 @@ fn render(map: &map::Map, frontend: &mut frontend::Frontend, spidey_pins: Vec<pi
         }
     }
 
-    // frontend.clear();
-    // frontend.render_buffer(braille_buffer.buffer);
-    // frontend.flush();
+    frontend.clear();
+    frontend.render_buffer(braille_buffer.buffer);
+    frontend.flush();
 
     Ok(())
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut frontend = frontend::Frontend::new();
-    // frontend.init();
+    frontend.init();
     let mut map = map::Map::new(INITIAL_ZOOM, INITIAL_LAT, INITIAL_LON, PIXEL_SCALE as f32);
 
     let json_str = backend::get_req(SPIDEY_PIN_SOURCE);
     let spidey_pins = pin::parse_json(json_str);
 
-    render(&map, &mut frontend, spidey_pins)?; // first render
+    render(&map, &mut frontend, &spidey_pins)?; // first render
 
-    // loop {
-    //     let changes_type = frontend.on_event(MAX_ZOOM, &map);
-    //     match changes_type {
-    //         frontend::ChangesType::Change(changes) => {
-    //             if let Some(coord) = changes.coord {
-    //                 map.lat = coord.0;
-    //                 map.lon = coord.1;
-    //             }
-    //             if let Some(zoom) = changes.zoom {
-    //                 if zoom <= MAX_ZOOM {
-    //                     map.zoom = zoom
-    //                 }
-    //                 // else max zoom reached
-    //             }
+    loop {
+        let changes_type = frontend.on_event(MAX_ZOOM, &map);
+        match changes_type {
+            frontend::ChangesType::Change(changes) => {
+                if let Some(coord) = changes.coord {
+                    map.lat = coord.0;
+                    map.lon = coord.1;
+                }
+                if let Some(zoom) = changes.zoom {
+                    if zoom <= MAX_ZOOM {
+                        map.zoom = zoom
+                    }
+                    // else max zoom reached
+                }
 
-    //             // NOTE: here we haven't explicitely did resize event as that would take much
-    //             // resource everytime, instead when other events happen, it recalculates
-    //             frontend.recalculate_window_size();
-    //             render(&map, &mut frontend)?;
-    //         },
-    //         frontend::ChangesType::Quit => break,
-    //         frontend::ChangesType::None => ()
-    //     }
-    // }
-    // frontend.close();
+                // NOTE: here we haven't explicitely did resize event as that would take much
+                // resource everytime, instead when other events happen, it recalculates
+                frontend.recalculate_window_size();
+                render(&map, &mut frontend, &spidey_pins)?;
+            },
+            frontend::ChangesType::Quit => break,
+            frontend::ChangesType::None => ()
+        }
+    }
+    frontend.close();
     Ok(())
 }
 
