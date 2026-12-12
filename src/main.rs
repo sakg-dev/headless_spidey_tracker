@@ -28,7 +28,19 @@ fn render(map: &map::Map, frontend: &mut frontend::Frontend, spidey_pins: &Vec<p
         if space_between_pin_and_border.0 > 0.0 && space_between_pin_and_border.1 > 0.0 && space_between_pin_and_border.0 < width && space_between_pin_and_border.1 < height {
             let pin_term_pos = (space_between_pin_and_border.0*pixel_to_col_ratio, space_between_pin_and_border.1*pixel_to_row_ratio);
             let pin_term_pos = (pin_term_pos.0 as u32, pin_term_pos.1 as u32);
-            braille_buffer.append_pin('●', pin_term_pos);
+
+            let color = match pin.data {
+                pin::SpideyPinType::WatchParty(_)  => (255, 0, 0),
+                pin::SpideyPinType::Trailer(_)     => (255, 255, 255),
+                pin::SpideyPinType::Confirmed(_)   => (0, 128, 0),
+                pin::SpideyPinType::Rumored(ref r) => match r {
+                    RumoredPin => (0, 0, 255),
+                    ConfirmedRumoredPin => (56, 93, 56),
+                },
+                pin::SpideyPinType::None           => (0, 0, 0)
+            };
+
+            braille_buffer.append_pin('●', pin_term_pos, color);
         }
     }
 

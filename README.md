@@ -5,5 +5,8 @@
 ### Tasks:
 - [x] Interactive map:
 - [x] Identify and fetch all the datas spideytracker.net using
-- [ ] Show the datas in map
+- [ ] Show the pins in map
+    - [x] Show the pin normal
+    - [ ] Give diff clrs and when normalizing, combine those clrs slightly or something..
+    - [ ] Make pins selectable
 - [ ] Make panel and open it when clicked
