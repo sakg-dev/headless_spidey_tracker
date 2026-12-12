@@ -2,7 +2,8 @@ use crate::config::{MAX_LINE_COORD_NEGATIVE, MAX_LINE_COORD};
 pub struct TerminalVal {
     pub value: char,
     pub coord: (u32, u32), // col, row
-    pub color: (u8, u8, u8)
+    pub color: (u8, u8, u8),
+    pub highlighted: bool
 }
 
 pub struct BrailleBuffer {
@@ -56,23 +57,26 @@ impl BrailleBuffer {
         let start_terminal_val = TerminalVal {
             value: start_symbol,
             coord: line_start,
-            color: (255, 255, 255)
+            color: (255, 255, 255),
+            highlighted: false
         };
         let end_terminal_val = TerminalVal {
             value: end_symbol,
             coord: line_end ,
-            color: (255, 255, 255)
+            color: (255, 255, 255),
+            highlighted: false
         };
 
         self.buffer.push(start_terminal_val);
         self.buffer.push(end_terminal_val);
     }
 
-    pub fn append_pin(&mut self, symbol: char, term_pos: (u32, u32), color: (u8, u8, u8)) {
+    pub fn append_pin(&mut self, symbol: char, term_pos: (u32, u32), color: (u8, u8, u8), selected: bool) {
         let term_val = TerminalVal {
             value: symbol,
             coord: term_pos,
-            color: color
+            color: color,
+            highlighted: selected
         };
 
         self.buffer.push(term_val);

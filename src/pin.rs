@@ -108,118 +108,183 @@ fn to_string(v: &json::JsonValue) -> Option<String> {
     None
 }
 
-pub fn parse_json(json_str: String) -> Vec<SpideyPin> {
-    let data_json = json::parse(&json_str).unwrap();
-
-    let mut spidey_pins: Vec<SpideyPin> = vec!();
-    for pin in data_json["spideyPins"].members() {
-        let pin_type = pin["pinType"].as_str().unwrap();
-        let pin_data = match pin_type {
-            "watchParty" => SpideyPinType::WatchParty( WatchPartyPin {
-                image_src             : to_string(&pin["imageSrc"]),
-                card_thumb_img        : to_string(&pin["cardThumbImg"]),
-                content_creator_name  : to_string(&pin["contentCreatorName"]),
-                msg_center_ticker_msg : to_string(&pin["msgCenterTickerMsg"]),
-                watch_party_date_time : to_string(&pin["watchPartyDateTime"]),
-                watch_party_link      : to_string(&pin["watchPartyLink"]),
-                watch_party_save_date_label : to_string(&pin["watchPartySaveDateLabel"]),
-                watch_party_save_date_icons : to_string(&pin["watchPartySaveDateIcons"]),
-                watch_party_copy      : to_string(&pin["watchPartyCopy"]),
-                watch_party_cta_text  : to_string(&pin["watchPartyCtaText"]),
-                title                 : to_string(&pin["title"]),
-                url                   : to_string(&pin["url"]),
-                created_at            : to_string(&pin["createdAt"]),
-                hidden                : if let Some(b_v) = pin["hidden"].as_bool() { Some(b_v) } else {None}
-            }),
-            "trailer" => SpideyPinType::Trailer( TrailerPin {
-                image_src             : to_string(&pin["imageSrc"]),
-                card_thumb_img        : to_string(&pin["cardThumbImg"]),
-                title                 : to_string(&pin["title"]),
-                trailer_src           : to_string(&pin["trailerSrc"]),
-                url                   : to_string(&pin["url"]),
-                created_at            : to_string(&pin["createdAt"])
-            }),
-            "confirmed" => SpideyPinType::Confirmed( ConfirmedPin {
-                image_src              : to_string(&pin["imageSrc"]),
-                card_thumb_img         : to_string(&pin["cardThumbImg"]),
-                title                  : to_string(&pin["title"]),
-                pano_ticker_msg        : to_string(&pin["panoTickerMsg"]),
-                google_maps_embed_pano_url : {
-                    let google_maps_embed_pano_url = &pin["googleMapsEmbedPanoUrl"];
-                    if google_maps_embed_pano_url==&json::JsonValue::Null { None }
-                    else {
-                        let mut google_maps_embed_pano_url_vec = vec!();
-                        if google_maps_embed_pano_url.is_array() {
-                            for i in 0..google_maps_embed_pano_url.len() {
-                                google_maps_embed_pano_url_vec.push(to_string(&google_maps_embed_pano_url[i]).unwrap());
-                            }
-                        } else {
-                            google_maps_embed_pano_url_vec.push(to_string(google_maps_embed_pano_url).unwrap());
-                        }
-                        Some(google_maps_embed_pano_url_vec)
-                    }
-                },
-                lightbox_media_source : to_string(&pin["lightboxMediaSource"]),
-                url                    : to_string(&pin["url"]),
-                created_at             : to_string(&pin["createdAt"]),
-                hidden                 : if let Some(b_v) = pin["hidden"].as_bool() { Some(b_v) } else {None}
-            }),
-            "rumored" => match to_string(&pin["pinTypeOverride"]) {
-                Some(_) => SpideyPinType::Rumored( RumoredPinType::ConfirmedRumoredPin( ConfirmedRumoredPin { // pin_type_override
-                    card_thumb_img     : to_string(&pin["cardThumbImg"]),
-                    image_src          : to_string(&pin["imageSrc"]),
-                    lightbox_video_src: to_string(&pin["lightboxVideoSrc"]),
-                    lightbox_images    : {
-                        let lightbox_images = &pin["lightboxImages"];
-                        if lightbox_images.is_array() {
-                            Some(lightbox_images.members().map(|s|to_string(s).unwrap()).collect::<Vec<_>>())
-                        } else { None }
-                    },
-                    location           : to_string(&pin["location"]),
-                    display_location   : to_string(&pin["displayLocation"]),
-                    title              : to_string(&pin["title"]),
-                    url                : to_string(&pin["url"]),
-                    created_at         : to_string(&pin["createdAt"]),
-                    fan_x_handle       : to_string(&pin["fanXHandle"]),
-                    x_msg              : to_string(&pin["x_msg"]),
-                    hidden             : if let Some(b_v) = pin["hidden"].as_bool() { Some(b_v) } else { None }
-                })),
-                None    => SpideyPinType::Rumored( RumoredPinType::RumoredPin( RumoredPin {
-                    card_thumb_img     : to_string(&pin["cardThumbImg"]),
-                    image_src          : to_string(&pin["imageSrc"]),
-                    lightbox_video_src: to_string(&pin["lightboxVideoSrc"]),
-                    lightbox_images    : {
-                        let lightbox_images = &pin["lightboxImages"];
-                        if lightbox_images.is_array() {
-                            Some(lightbox_images.members().map(|s|to_string(s).unwrap()).collect::<Vec<_>>())
-                        } else { None }
-                    },
-                    location           : to_string(&pin["location"]),
-                    display_location   : to_string(&pin["displayLocation"]),
-                    title              : to_string(&pin["title"]),
-                    url                : to_string(&pin["url"]),
-                    created_at         : to_string(&pin["createdAt"]),
-                    fan_x_handle       : to_string(&pin["fanXHandle"]),
-                    x_msg              : to_string(&pin["x_msg"]),
-                    hidden             : if let Some(b_v) = pin["hidden"].as_bool() { Some(b_v) } else { None }
-                })),
-            },
-            _ => SpideyPinType::None
-        };
-
-        let pin_struct = SpideyPin {
-            id  : to_string(&pin["id"]).unwrap(),
-            lng : pin["lng"].as_f32().unwrap(),
-            lat : pin["lat"].as_f32().unwrap(),
-            data: pin_data
-        };
-
-        spidey_pins.push(pin_struct)
-    }
-    spidey_pins
+pub struct Pins {
+    pub selected_pin_id: Option<String>,
+    pub all_pins: Vec<SpideyPin>,
+    pub visible_pins_id: Vec<String>
 }
 
-pub fn ll_to_tile_pos(zoom: u32, lat: f32, lon: f32) -> (f32, f32) {
+impl Pins {
+    pub fn new(json_str: String) -> Self {
+        let data_json = json::parse(&json_str).unwrap();
+    
+        let mut all_pins: Vec<SpideyPin> = vec!();
+        for pin in data_json["spideyPins"].members() {
+            let pin_type = pin["pinType"].as_str().unwrap();
+            let pin_data = match pin_type {
+                "watchParty" => SpideyPinType::WatchParty( WatchPartyPin {
+                    image_src             : to_string(&pin["imageSrc"]),
+                    card_thumb_img        : to_string(&pin["cardThumbImg"]),
+                    content_creator_name  : to_string(&pin["contentCreatorName"]),
+                    msg_center_ticker_msg : to_string(&pin["msgCenterTickerMsg"]),
+                    watch_party_date_time : to_string(&pin["watchPartyDateTime"]),
+                    watch_party_link      : to_string(&pin["watchPartyLink"]),
+                    watch_party_save_date_label : to_string(&pin["watchPartySaveDateLabel"]),
+                    watch_party_save_date_icons : to_string(&pin["watchPartySaveDateIcons"]),
+                    watch_party_copy      : to_string(&pin["watchPartyCopy"]),
+                    watch_party_cta_text  : to_string(&pin["watchPartyCtaText"]),
+                    title                 : to_string(&pin["title"]),
+                    url                   : to_string(&pin["url"]),
+                    created_at            : to_string(&pin["createdAt"]),
+                    hidden                : if let Some(b_v) = pin["hidden"].as_bool() { Some(b_v) } else {None}
+                }),
+                "trailer" => SpideyPinType::Trailer( TrailerPin {
+                    image_src             : to_string(&pin["imageSrc"]),
+                    card_thumb_img        : to_string(&pin["cardThumbImg"]),
+                    title                 : to_string(&pin["title"]),
+                    trailer_src           : to_string(&pin["trailerSrc"]),
+                    url                   : to_string(&pin["url"]),
+                    created_at            : to_string(&pin["createdAt"])
+                }),
+                "confirmed" => SpideyPinType::Confirmed( ConfirmedPin {
+                    image_src              : to_string(&pin["imageSrc"]),
+                    card_thumb_img         : to_string(&pin["cardThumbImg"]),
+                    title                  : to_string(&pin["title"]),
+                    pano_ticker_msg        : to_string(&pin["panoTickerMsg"]),
+                    google_maps_embed_pano_url : {
+                        let google_maps_embed_pano_url = &pin["googleMapsEmbedPanoUrl"];
+                        if google_maps_embed_pano_url==&json::JsonValue::Null { None }
+                        else {
+                            let mut google_maps_embed_pano_url_vec = vec!();
+                            if google_maps_embed_pano_url.is_array() {
+                                for i in 0..google_maps_embed_pano_url.len() {
+                                    google_maps_embed_pano_url_vec.push(to_string(&google_maps_embed_pano_url[i]).unwrap());
+                                }
+                            } else {
+                                google_maps_embed_pano_url_vec.push(to_string(google_maps_embed_pano_url).unwrap());
+                            }
+                            Some(google_maps_embed_pano_url_vec)
+                        }
+                    },
+                    lightbox_media_source : to_string(&pin["lightboxMediaSource"]),
+                    url                    : to_string(&pin["url"]),
+                    created_at             : to_string(&pin["createdAt"]),
+                    hidden                 : if let Some(b_v) = pin["hidden"].as_bool() { Some(b_v) } else {None}
+                }),
+                "rumored" => match to_string(&pin["pinTypeOverride"]) {
+                    Some(_) => SpideyPinType::Rumored( RumoredPinType::ConfirmedRumoredPin( ConfirmedRumoredPin { // pin_type_override
+                        card_thumb_img     : to_string(&pin["cardThumbImg"]),
+                        image_src          : to_string(&pin["imageSrc"]),
+                        lightbox_video_src: to_string(&pin["lightboxVideoSrc"]),
+                        lightbox_images    : {
+                            let lightbox_images = &pin["lightboxImages"];
+                            if lightbox_images.is_array() {
+                                Some(lightbox_images.members().map(|s|to_string(s).unwrap()).collect::<Vec<_>>())
+                            } else { None }
+                        },
+                        location           : to_string(&pin["location"]),
+                        display_location   : to_string(&pin["displayLocation"]),
+                        title              : to_string(&pin["title"]),
+                        url                : to_string(&pin["url"]),
+                        created_at         : to_string(&pin["createdAt"]),
+                        fan_x_handle       : to_string(&pin["fanXHandle"]),
+                        x_msg              : to_string(&pin["x_msg"]),
+                        hidden             : if let Some(b_v) = pin["hidden"].as_bool() { Some(b_v) } else { None }
+                    })),
+                    None    => SpideyPinType::Rumored( RumoredPinType::RumoredPin( RumoredPin {
+                        card_thumb_img     : to_string(&pin["cardThumbImg"]),
+                        image_src          : to_string(&pin["imageSrc"]),
+                        lightbox_video_src: to_string(&pin["lightboxVideoSrc"]),
+                        lightbox_images    : {
+                            let lightbox_images = &pin["lightboxImages"];
+                            if lightbox_images.is_array() {
+                                Some(lightbox_images.members().map(|s|to_string(s).unwrap()).collect::<Vec<_>>())
+                            } else { None }
+                        },
+                        location           : to_string(&pin["location"]),
+                        display_location   : to_string(&pin["displayLocation"]),
+                        title              : to_string(&pin["title"]),
+                        url                : to_string(&pin["url"]),
+                        created_at         : to_string(&pin["createdAt"]),
+                        fan_x_handle       : to_string(&pin["fanXHandle"]),
+                        x_msg              : to_string(&pin["x_msg"]),
+                        hidden             : if let Some(b_v) = pin["hidden"].as_bool() { Some(b_v) } else { None }
+                    })),
+                },
+                _ => SpideyPinType::None
+            };
+    
+            let pin_struct = SpideyPin {
+                id  : to_string(&pin["id"]).unwrap(),
+                lng : pin["lng"].as_f32().unwrap(),
+                lat : pin["lat"].as_f32().unwrap(),
+                data: pin_data
+            };
+    
+            all_pins.push(pin_struct)
+        }
+
+        Pins {
+            selected_pin_id: None,
+            all_pins: all_pins,
+            visible_pins_id: vec!()
+        }
+    }
+
+    pub fn transform_visible_pins_to_buffer(&mut self, width: f32, height: f32, columns: f32, rows: f32, zoom: u32, center_tile_pos: (f32, f32), pixel_scale: f32, braille_buffer: &mut buffer::BrailleBuffer) {
+        let pixel_to_col_ratio = columns / width;
+        let pixel_to_row_ratio = rows / height;
+    
+        let mut visible_pins_id = vec!();
+        for pin in &self.all_pins {
+            let pin_tile_pos = ll_to_tile_pos(zoom, pin.lat, pin.lng);
+            let relative_pos = (pin_tile_pos.0 - center_tile_pos.0, pin_tile_pos.1 - center_tile_pos.1);
+            let relative_pos = (relative_pos.0*pixel_scale, relative_pos.1*pixel_scale);
+            let space_between_pin_and_border = (width/2.0 + relative_pos.0, height/2.0 + relative_pos.1);
+            // rmv this condition and get all the points in the corner kinda like can be used to
+            // show that there is a point in that direction..
+            if space_between_pin_and_border.0 > 0.0 && space_between_pin_and_border.1 > 0.0 && space_between_pin_and_border.0 < width && space_between_pin_and_border.1 < height {
+                visible_pins_id.push(pin.id.clone());
+
+                let pin_term_pos = (space_between_pin_and_border.0*pixel_to_col_ratio, space_between_pin_and_border.1*pixel_to_row_ratio);
+                let pin_term_pos = (pin_term_pos.0 as u32, pin_term_pos.1 as u32);
+    
+                let color = match pin.data {
+                    SpideyPinType::WatchParty(_)  => (255, 0, 0),
+                    SpideyPinType::Trailer(_)     => (255, 255, 255),
+                    SpideyPinType::Confirmed(_)   => (0, 128, 0),
+                    SpideyPinType::Rumored(ref r) => match r {
+                        RumoredPin => (0, 0, 255),
+                        ConfirmedRumoredPin => (56, 93, 56),
+                    },
+                    SpideyPinType::None => (0, 0, 0)
+                };
+                let selected = self.selected_pin_id == Some(pin.id.clone());
+                braille_buffer.append_pin('●', pin_term_pos, color, selected);
+            }
+        }
+        self.visible_pins_id = visible_pins_id;
+    }
+
+    pub fn increament_selected_pin_id(&mut self) -> String {
+        let current_selected_pin_id = if let Some(ref selected_pin) = self.selected_pin_id {
+            let prev_sl_idx = self.visible_pins_id.iter().position(|p| p==selected_pin).unwrap();
+            if prev_sl_idx < self.visible_pins_id.len() - 1 { // TODO: is -1 correct
+                &self.visible_pins_id[prev_sl_idx + 1]
+            } else {
+                &self.visible_pins_id[0]
+            }
+        } else {
+            &self.visible_pins_id[0]
+        };
+        
+        // self.selected_pin_id = Some(current_selected_pin_id.to_string()); //TODO: idts we need
+        // to do it here
+        current_selected_pin_id.to_string()
+    }
+}
+
+fn ll_to_tile_pos(zoom: u32, lat: f32, lon: f32) -> (f32, f32) {
     let lat_rad = lat.to_radians();
     let n = 2_u32.pow(zoom) as f32; // n*n is number of tiles
     let x_tile = n * ((lon + 180.0) / 360.0);
@@ -228,33 +293,4 @@ pub fn ll_to_tile_pos(zoom: u32, lat: f32, lon: f32) -> (f32, f32) {
     (x_tile, y_tile)
 }
 
-pub fn transform_visible_pins_to_buffer(width: f32, height: f32, columns: f32, rows: f32, spidey_pins: &Vec<SpideyPin>, zoom: u32, center_tile_pos: (f32, f32), pixel_scale: f32, braille_buffer: &mut buffer::BrailleBuffer) {
-    let pixel_to_col_ratio = columns / width;
-    let pixel_to_row_ratio = rows / height;
 
-    for pin in spidey_pins {
-        let pin_tile_pos = ll_to_tile_pos(zoom, pin.lat, pin.lng);
-        let relative_pos = (pin_tile_pos.0 - center_tile_pos.0, pin_tile_pos.1 - center_tile_pos.1);
-        let relative_pos = (relative_pos.0*pixel_scale, relative_pos.1*pixel_scale);
-        let space_between_pin_and_border = (width/2.0 + relative_pos.0, height/2.0 + relative_pos.1);
-        // rmv this condition and get all the points in the corner kinda like can be used to
-        // show that there is a point in that direction..
-        if space_between_pin_and_border.0 > 0.0 && space_between_pin_and_border.1 > 0.0 && space_between_pin_and_border.0 < width && space_between_pin_and_border.1 < height {
-            let pin_term_pos = (space_between_pin_and_border.0*pixel_to_col_ratio, space_between_pin_and_border.1*pixel_to_row_ratio);
-            let pin_term_pos = (pin_term_pos.0 as u32, pin_term_pos.1 as u32);
-
-            let color = match pin.data {
-                SpideyPinType::WatchParty(_)  => (255, 0, 0),
-                SpideyPinType::Trailer(_)     => (255, 255, 255),
-                SpideyPinType::Confirmed(_)   => (0, 128, 0),
-                SpideyPinType::Rumored(ref r) => match r {
-                    RumoredPin => (0, 0, 255),
-                    ConfirmedRumoredPin => (56, 93, 56),
-                },
-                SpideyPinType::None => (0, 0, 0)
-            };
-
-            braille_buffer.append_pin('●', pin_term_pos, color);
-        }
-    }
-}

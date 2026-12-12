@@ -9,7 +9,7 @@ use crossterm::{
     cursor,
     style::{self, Stylize}
 };
-use crate::{map, buffer};
+use crate::{map, buffer, pin};
 
 pub struct Frontend {
     pub width: u16,
@@ -27,7 +27,8 @@ pub enum ChangesType {
 
 pub struct Changes {
     pub coord: Option<(f32, f32)>,
-    pub zoom: Option<u32>
+    pub zoom: Option<u32>,
+    pub selected_pin: Option<String>
 }
 
 impl Frontend {
@@ -49,11 +50,12 @@ impl Frontend {
         self.flush();
     }
 
-    pub fn on_event(&self, max_zoom: u32, map: &map::Map) -> ChangesType {
+    pub fn on_event(&self, max_zoom: u32, map: &map::Map, spidey_pins: &mut pin::Pins) -> ChangesType {
         if poll(Duration::from_millis(100)).unwrap() {
             let mut changes = Changes {
                 coord: None,
-                zoom: None
+                zoom: None,
+                selected_pin: None
             };
             let mut quit = false;
 
@@ -68,12 +70,13 @@ impl Frontend {
                     KeyCode::Char('a') => changes.zoom = Some(map.zoom + 1),
                     KeyCode::Char('z') => changes.zoom = Some(map.zoom - 1),
                     KeyCode::Char('q') => quit = true,
+                    KeyCode::Tab => changes.selected_pin = Some(spidey_pins.increament_selected_pin_id()),
                     _ => ()
                 }
                 _ => ()
             };
 
-            if changes.coord.is_some() | changes.zoom.is_some() {
+            if changes.coord.is_some() | changes.zoom.is_some() | changes.selected_pin.is_some() {
                 ChangesType::Change(changes)
             } else if quit {
                 ChangesType::Quit
@@ -98,9 +101,14 @@ impl Frontend {
             let (x, y) = term_val.coord;
             let (r, g, b) = term_val.color;
             let color = style::Color::Rgb{ r: r, g: g, b: b };
-            self.stdout
-                .queue(cursor::MoveTo(x as u16, y as u16)).unwrap()
-                .queue(style::PrintStyledContent(term_val.value.with(color))).unwrap();
+
+            self.stdout.queue(cursor::MoveTo(x as u16, y as u16)).unwrap();
+
+            if term_val.highlighted {
+                self.stdout.queue(style::PrintStyledContent(term_val.value.with(color).on(style::Color::Yellow))).unwrap();
+            } else {
+                self.stdout.queue(style::PrintStyledContent(term_val.value.with(color))).unwrap();
+            }
         }
     }
 
