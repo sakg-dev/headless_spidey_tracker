@@ -70,12 +70,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     } else if let Some(selected_pin_id) = pin_changes.selected_pin {
                         // let pins::SpideyPin { lng, lat, ..} = spidey_pins.all_pins.iter().find(|p|p.id==selected_pin_id).unwrap();
                         let (term_coord, normalized_pins_id) = spidey_pins.normalized_visible_pins.iter().find(|(_, ids)| ids.contains(&selected_pin_id)).unwrap();
-                        // TODO: here check if it contains single pin, if yes js show bruh or else give list
-                        // let a:pins::SpideyPin = spidey_pins.all_pins.iter().find(|p| p.id==selected_pin_id).unwrap().clone();
+
                         let normalized_pins_data = normalized_pins_id.into_iter().map(|p_id| spidey_pins.all_pins.iter().find(|p|p.id==*p_id).unwrap().clone()).collect::<Vec<_>>();
-                        let panel = panel::ListOfPin::new(normalized_pins_data, ((0, 0), (10, 0), (0, 20), (10, 20)));
+                        let panel = panel::ListOfPin::new(normalized_pins_data, ((70, 0), (100, 100)));
                         panel.transform_list_to_buffer(&mut panel_buffer, frontend.rows, frontend.columns);
                         frontend.render_buffer(&panel_buffer.buffer);
+                        panel_buffer.clear();
                         frontend.flush();
                     }
                     // TODO: not optimizing here as its not causing much issue atm..

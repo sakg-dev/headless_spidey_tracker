@@ -15,7 +15,6 @@ pub struct WatchPartyPin {
     pub watch_party_save_date_icons : Option<String>,
     pub watch_party_copy      : Option<String>,
     pub watch_party_cta_text  : Option<String>,
-    pub title                 : Option<String>,
     pub url                   : Option<String>,
     pub created_at            : Option<String>,
     pub hidden                : Option<bool>
@@ -25,7 +24,6 @@ pub struct WatchPartyPin {
 pub struct TrailerPin {
     pub image_src             : Option<String>,
     pub card_thumb_img        : Option<String>,
-    pub title                 : Option<String>,
     pub trailer_src           : Option<String>,
     pub url                   : Option<String>,
     pub created_at            : Option<String>
@@ -35,7 +33,6 @@ pub struct TrailerPin {
 pub struct ConfirmedPin {
     pub image_src              : Option<String>,
     pub card_thumb_img         : Option<String>,
-    pub title                  : Option<String>,
     pub pano_ticker_msg        : Option<String>, 
     pub google_maps_embed_pano_url : Option<Vec<String>>, // in og data, we had str and arr, here we make arr only(normalize kinda)
     pub lightbox_media_source : Option<String>,
@@ -52,7 +49,6 @@ pub struct RumoredPin {
     pub lightbox_images      : Option<Vec<String>>,
     pub location              : Option<String>,
     pub display_location      : Option<String>,
-    pub title                 : Option<String>,
     pub url                   : Option<String>,
     pub created_at            : Option<String>,
     pub fan_x_handle          : Option<String>,
@@ -68,7 +64,6 @@ pub struct ConfirmedRumoredPin {
     pub lightbox_images       : Option<Vec<String>>,
     pub location              : Option<String>,
     pub display_location      : Option<String>,
-    pub title                 : Option<String>,
     pub url                   : Option<String>,
     pub created_at            : Option<String>,
     pub fan_x_handle          : Option<String>,
@@ -96,6 +91,7 @@ pub enum SpideyPinType {
 #[derive(Debug, Clone)]
 pub struct SpideyPin {
     pub id: String,
+    pub title: String,
     pub lat: f32,
     pub lng: f32,
     pub data: SpideyPinType
@@ -135,7 +131,6 @@ impl Pins {
                     watch_party_save_date_icons : to_string(&pin["watchPartySaveDateIcons"]),
                     watch_party_copy      : to_string(&pin["watchPartyCopy"]),
                     watch_party_cta_text  : to_string(&pin["watchPartyCtaText"]),
-                    title                 : to_string(&pin["title"]),
                     url                   : to_string(&pin["url"]),
                     created_at            : to_string(&pin["createdAt"]),
                     hidden                : if let Some(b_v) = pin["hidden"].as_bool() { Some(b_v) } else {None}
@@ -143,7 +138,6 @@ impl Pins {
                 "trailer" => SpideyPinType::Trailer( TrailerPin {
                     image_src             : to_string(&pin["imageSrc"]),
                     card_thumb_img        : to_string(&pin["cardThumbImg"]),
-                    title                 : to_string(&pin["title"]),
                     trailer_src           : to_string(&pin["trailerSrc"]),
                     url                   : to_string(&pin["url"]),
                     created_at            : to_string(&pin["createdAt"])
@@ -151,7 +145,6 @@ impl Pins {
                 "confirmed" => SpideyPinType::Confirmed( ConfirmedPin {
                     image_src              : to_string(&pin["imageSrc"]),
                     card_thumb_img         : to_string(&pin["cardThumbImg"]),
-                    title                  : to_string(&pin["title"]),
                     pano_ticker_msg        : to_string(&pin["panoTickerMsg"]),
                     google_maps_embed_pano_url : {
                         let google_maps_embed_pano_url = &pin["googleMapsEmbedPanoUrl"];
@@ -186,7 +179,6 @@ impl Pins {
                         },
                         location           : to_string(&pin["location"]),
                         display_location   : to_string(&pin["displayLocation"]),
-                        title              : to_string(&pin["title"]),
                         url                : to_string(&pin["url"]),
                         created_at         : to_string(&pin["createdAt"]),
                         fan_x_handle       : to_string(&pin["fanXHandle"]),
@@ -205,7 +197,6 @@ impl Pins {
                         },
                         location           : to_string(&pin["location"]),
                         display_location   : to_string(&pin["displayLocation"]),
-                        title              : to_string(&pin["title"]),
                         url                : to_string(&pin["url"]),
                         created_at         : to_string(&pin["createdAt"]),
                         fan_x_handle       : to_string(&pin["fanXHandle"]),
@@ -217,10 +208,11 @@ impl Pins {
             };
     
             let pin_struct = SpideyPin {
-                id  : to_string(&pin["id"]).unwrap(),
-                lng : pin["lng"].as_f32().unwrap(),
-                lat : pin["lat"].as_f32().unwrap(),
-                data: pin_data
+                id    : to_string(&pin["id"]).unwrap(),
+                title : to_string(&pin["title"]).unwrap(),
+                lng   : pin["lng"].as_f32().unwrap(),
+                lat   : pin["lat"].as_f32().unwrap(),
+                data  : pin_data
             };
     
             all_pins.push(pin_struct)
@@ -259,19 +251,10 @@ impl Pins {
 
         let mut visible_pins_id = vec!();
         for (term_pos, pin_ids) in visible_pins {
-            // TODO: atm choosing the last pin but later somehow get mode
+            // TODO: atm choosing the last pin but later somehow get mode or any prioority stuff
             let last_pin_data = &self.all_pins.iter().find(|p| p.id==pin_ids[pin_ids.len()-1]).unwrap();
 
-            let color = match last_pin_data.data {
-                SpideyPinType::WatchParty(_)  => (255, 0, 0),
-                SpideyPinType::Trailer(_)     => (255, 255, 255),
-                SpideyPinType::Confirmed(_)   => (0, 128, 0),
-                SpideyPinType::Rumored(ref r) => match r {
-                    RumoredPinType::RumoredPin(_) => (0, 0, 255),
-                    RumoredPinType::ConfirmedRumoredPin(_) => (56, 93, 56)
-                },
-                SpideyPinType::None => (0, 0, 0)
-            };
+            let color = get_clr_pin(&last_pin_data.data);
             let is_hovered_pin = self.hovered_pin_id == Some(last_pin_data.id.clone());
             visible_pins_id.push(last_pin_data.id.clone());
             pin_buffer.append('●', term_pos, color, is_hovered_pin);
@@ -307,6 +290,19 @@ impl Pins {
         };
 
         current_hovered_pin_id.to_string()
+    }
+}
+
+pub fn get_clr_pin(pin_data: &SpideyPinType) -> (u8, u8, u8) {
+    match pin_data {
+        SpideyPinType::WatchParty(_)  => (255, 0, 0),
+        SpideyPinType::Trailer(_)     => (255, 255, 255),
+        SpideyPinType::Confirmed(_)   => (0, 128, 0),
+        SpideyPinType::Rumored(r) => match r {
+            RumoredPinType::RumoredPin(_) => (0, 0, 255),
+            RumoredPinType::ConfirmedRumoredPin(_) => (56, 93, 56)
+        },
+        SpideyPinType::None => (0, 0, 0)
     }
 }
 

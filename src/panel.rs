@@ -2,11 +2,11 @@ use crate::{ buffer, pins };
 
 pub struct ListOfPin {
     pub pins_data: Vec<pins::SpideyPin>,
-    bb: ((u32, u32), (u32, u32), (u32, u32), (u32, u32)) // ((tl), (tr), (bl), (br))
+    bb: ((u32, u32), (u32, u32)) // tl, br
 }
 
 impl ListOfPin {
-    pub fn new(pins_data: Vec<pins::SpideyPin>, bb: ((u32, u32), (u32, u32), (u32, u32), (u32, u32))) -> Self {
+    pub fn new(pins_data: Vec<pins::SpideyPin>, bb: ((u32, u32), (u32, u32))) -> Self {
         ListOfPin {
             pins_data: pins_data,
             bb: bb
@@ -14,33 +14,46 @@ impl ListOfPin {
     }
 
     pub fn transform_list_to_buffer(&self, panel_buffer: &mut buffer::Buffer, rows: u16, columns: u16) {
-        // let bb = if self.left_direction { // tl, tr, br, bl
-        //     (
-        //         (0, 0),
-        //         (columns/self.size.0, 0),
-        //         (columns/self.size.0, rows/self.size.1),
-        //         (0, rows/self.size.1)
-        //     )
-        // } else {
-        //     (
-        //         (columns - columns/self.size.0, 0),
-        //         (columns, 0),
-        //         (columns, rows),
-        //         (columns/self.size.0, rows/self.size.1)
-        //     )
-        // };
-        let (tl, tr, bl, br) = self.bb;
+        let (tl, br) = self.bb;
         let bb = (
-            (columns as u32 * (tl.0/100), rows as u32 * (tl.1/100)),
-            (columns as u32 * (tr.0/100), rows as u32 * (tr.1/100)),
-            (columns as u32 * (bl.0/100), rows as u32 * (bl.1/100)),
-            (columns as u32 * (br.0/100), rows as u32 * (br.1/100)),
+            ((columns as f32 * (tl.0 as f32 / 100.0)) as u32, (rows as f32 * (tl.1 as f32 / 100.0)) as u32),
+            ((columns as f32 * (br.0 as f32 / 100.0)) as u32, (rows as f32 * (br.1 as f32 / 100.0)) as u32)
         );
 
-        for i in 1..10 {
-            panel_buffer.append('#', (i, bb.0.1), (255, 255, 0), false);
+        // TODO: pls check if math here is correct
+        let b_clr = (80, 0, 85);
+        for x in bb.0.0 .. bb.1.0+1 {
+            for y in bb.0.1 .. bb.1.1+1 {
+                if x == bb.0.0 && y == bb.0.1 {
+                    panel_buffer.append('╔', (x, y), b_clr, false);
+                } else if x == bb.1.0 && y == bb.0.0 {
+                    panel_buffer.append('╗', (x, y), b_clr, false);
+                } else if x == bb.0.0 && y == bb.1.1 {
+                    panel_buffer.append('╚', (x, y), b_clr, false);
+                } else if x == bb.1.0 && y == bb.1.1 {
+                    panel_buffer.append('╝', (x, y), b_clr, false);
+                } else if x == bb.0.0 || x == bb.1.0 {
+                    panel_buffer.append('║', (x, y), b_clr, false);
+                } else if y == bb.0.1 || y == bb.1.1 {
+                    panel_buffer.append('═', (x, y), b_clr, false);
+                } else {
+                    panel_buffer.append(' ', (x, y), b_clr, false);
+                }
+            }
         }
 
-        // panic!();
+        let mut line = 1;
+        for pin_data in self.pins_data.clone() {
+            let clr = pins::get_clr_pin(&pin_data.data);
+            panel_buffer.append('●', (bb.0.0 + 1, bb.0.1 + line), clr, false);
+            panel_buffer.append(' ', (bb.0.0 + 2, bb.0.1 + line), clr, false);
+            panel_buffer.append('-', (bb.0.0 + 3, bb.0.1 + line), clr, false);
+            panel_buffer.append(' ', (bb.0.0 + 4, bb.0.1 + line), clr, false);
+            let s = pin_data.title.as_bytes();
+            for i in 0..pin_data.title.len() {
+                panel_buffer.append(s[i] as char, (bb.0.0 + 5 + i as u32, bb.0.1 + line), clr, false);
+            }
+            line += 1;
+        }
     }
 }
