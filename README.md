@@ -9,7 +9,12 @@
     - [x] Show the pin normal
     - [x] Give diff clrs
     - [x] Make pins selectable
-- [ ] Make panel and open it when clicked
+- [ ] Pin Panel:
+    - [ ] Pin can be normalized, if yes, we can do these:
+        - [ ] zoomin in that direction and stop just before the pins go outside window, then let one select which pin. If we have done max zoom in still the selected pin is normalized one, show list of those in right side.
+        - [ ] OR just show the list of normalized in right side
+    - [ ] Show the panel in rightside
+    - [ ] Close it through Esc
 - [ ] Better UI as in show loading when loading map etc as it is in the site
 - [ ] Optimize
     - [ ] Event change as pin change - no need to full render

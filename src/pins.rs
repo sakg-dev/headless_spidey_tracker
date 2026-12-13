@@ -3,7 +3,7 @@ use crate::buffer;
 use std::f32::consts::PI;
 use std::collections::HashMap;
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct WatchPartyPin {
     pub image_src             : Option<String>,
     pub card_thumb_img        : Option<String>,
@@ -21,7 +21,7 @@ pub struct WatchPartyPin {
     pub hidden                : Option<bool>
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct TrailerPin {
     pub image_src             : Option<String>,
     pub card_thumb_img        : Option<String>,
@@ -31,7 +31,7 @@ pub struct TrailerPin {
     pub created_at            : Option<String>
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct ConfirmedPin {
     pub image_src              : Option<String>,
     pub card_thumb_img         : Option<String>,
@@ -44,7 +44,7 @@ pub struct ConfirmedPin {
     pub hidden                 : Option<bool>
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct RumoredPin {
     pub card_thumb_img        : Option<String>,
     pub image_src             : Option<String>,
@@ -60,7 +60,7 @@ pub struct RumoredPin {
     pub hidden                : Option<bool>
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct ConfirmedRumoredPin {
     pub card_thumb_img        : Option<String>,
     pub image_src             : Option<String>,
@@ -77,13 +77,13 @@ pub struct ConfirmedRumoredPin {
 }
 
 // Later_TODO: or make a single struct and say is_confirmed and other stuff?
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub enum RumoredPinType {
     RumoredPin(RumoredPin),
     ConfirmedRumoredPin(ConfirmedRumoredPin)
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub enum SpideyPinType {
     WatchParty(WatchPartyPin),
     Trailer(TrailerPin),
@@ -93,7 +93,7 @@ pub enum SpideyPinType {
 }
 
 // TODO: names are misleading, fix pls
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct SpideyPin {
     pub id: String,
     pub lat: f32,
@@ -112,7 +112,8 @@ fn to_string(v: &json::JsonValue) -> Option<String> {
 pub struct Pins {
     pub hovered_pin_id: Option<String>,
     pub all_pins: Vec<SpideyPin>,
-    pub visible_pins_id: Vec<String>
+    pub visible_pins_id: Vec<String>,
+    pub normalized_visible_pins: HashMap<(u32, u32), Vec<String>>
 }
 
 impl Pins {
@@ -228,7 +229,8 @@ impl Pins {
         Pins {
             hovered_pin_id: None,
             all_pins: all_pins,
-            visible_pins_id: vec!()
+            visible_pins_id: vec!(),
+            normalized_visible_pins: HashMap::new()
         }
     }
 
@@ -253,6 +255,7 @@ impl Pins {
                 v_v.push(pin.id.clone());
             }
         }
+        self.normalized_visible_pins = visible_pins.clone();
 
         let mut visible_pins_id = vec!();
         for (term_pos, pin_ids) in visible_pins {

@@ -4,6 +4,7 @@ mod buffer;
 mod braille;
 mod map;
 mod pins;
+mod panel;
 mod config; use config::*;
 
 fn render(map: &map::Map, frontend: &mut frontend::Frontend, spidey_pins: &mut pins::Pins, mut map_buffer: &mut buffer::Buffer, mut pin_buffer: &mut buffer::Buffer) -> Result<(), Box<dyn std::error::Error>> {
@@ -41,6 +42,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let mut map_buffer = buffer::Buffer::new();
     let mut pin_buffer = buffer::Buffer::new();
+    let mut panel_buffer = buffer::Buffer::new();
+
     render(&map, &mut frontend, &mut spidey_pins, &mut map_buffer, &mut pin_buffer)?; // first render
 
     // TODO: while rerendering, if possible, don't do the unnaccasery calculations
@@ -63,11 +66,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 frontend::Changes::Pin(pin_changes) => {
                     if let Some(hovered_pin) = pin_changes.hovered_pin {
                         spidey_pins.hovered_pin_id = Some(hovered_pin);
-                    } else if let Some(selected_pin) = pin_changes.selected_pin {
-
+                        render(&map, &mut frontend, &mut spidey_pins, &mut map_buffer, &mut pin_buffer)?;
+                    } else if let Some(selected_pin_id) = pin_changes.selected_pin {
+                        // let pins::SpideyPin { lng, lat, ..} = spidey_pins.all_pins.iter().find(|p|p.id==selected_pin_id).unwrap();
+                        let (term_coord, normalized_pins_id) = spidey_pins.normalized_visible_pins.iter().find(|(_, ids)| ids.contains(&selected_pin_id)).unwrap();
+                        // TODO: here check if it contains single pin, if yes js show bruh or else give list
+                        // let a:pins::SpideyPin = spidey_pins.all_pins.iter().find(|p| p.id==selected_pin_id).unwrap().clone();
+                        let normalized_pins_data = normalized_pins_id.into_iter().map(|p_id| spidey_pins.all_pins.iter().find(|p|p.id==*p_id).unwrap().clone()).collect::<Vec<_>>();
+                        let panel = panel::ListOfPin::new(normalized_pins_data, ((0, 0), (10, 0), (0, 20), (10, 20)));
+                        panel.transform_list_to_buffer(&mut panel_buffer, frontend.rows, frontend.columns);
+                        frontend.render_buffer(&panel_buffer.buffer);
+                        frontend.flush();
                     }
                     // TODO: not optimizing here as its not causing much issue atm..
-                    render(&map, &mut frontend, &mut spidey_pins, &mut map_buffer, &mut pin_buffer)?;
                 }
             },
             frontend::ChangesType::Quit => break,
