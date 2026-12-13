@@ -51,12 +51,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 // resource everytime, instead when other events happen, it recalculates
                 frontend.recalculate_window_size();
 
-                // TODO: not working as expected smh, ensure only visible pins are being selected
-                // Also while rerendering, if possible, don't do the unnaccasery calculations
                 if let Some(selected_pin) = changes.selected_pin {
                     spidey_pins.selected_pin_id = Some(selected_pin);
                 }
 
+                // TODO: while rerendering, if possible, don't do the unnaccasery calculations
                 render(&map, &mut frontend, &mut spidey_pins)?;
             },
             frontend::ChangesType::Quit => break,

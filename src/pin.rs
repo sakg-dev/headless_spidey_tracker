@@ -1,6 +1,7 @@
 use json;
 use crate::buffer;
 use std::f32::consts::PI;
+use std::collections::HashMap;
 
 #[derive(Debug)]
 pub struct WatchPartyPin {
@@ -235,7 +236,8 @@ impl Pins {
         let pixel_to_col_ratio = columns / width;
         let pixel_to_row_ratio = rows / height;
     
-        let mut visible_pins_id = vec!();
+        let mut visible_pins:HashMap<(u32, u32), Vec<String>> = HashMap::new();
+
         for pin in &self.all_pins {
             let pin_tile_pos = ll_to_tile_pos(zoom, pin.lat, pin.lng);
             let relative_pos = (pin_tile_pos.0 - center_tile_pos.0, pin_tile_pos.1 - center_tile_pos.1);
@@ -244,32 +246,55 @@ impl Pins {
             // rmv this condition and get all the points in the corner kinda like can be used to
             // show that there is a point in that direction..
             if space_between_pin_and_border.0 > 0.0 && space_between_pin_and_border.1 > 0.0 && space_between_pin_and_border.0 < width && space_between_pin_and_border.1 < height {
-                visible_pins_id.push(pin.id.clone());
-
                 let pin_term_pos = (space_between_pin_and_border.0*pixel_to_col_ratio, space_between_pin_and_border.1*pixel_to_row_ratio);
                 let pin_term_pos = (pin_term_pos.0 as u32, pin_term_pos.1 as u32);
-    
-                let color = match pin.data {
-                    SpideyPinType::WatchParty(_)  => (255, 0, 0),
-                    SpideyPinType::Trailer(_)     => (255, 255, 255),
-                    SpideyPinType::Confirmed(_)   => (0, 128, 0),
-                    SpideyPinType::Rumored(ref r) => match r {
-                        RumoredPin => (0, 0, 255),
-                        ConfirmedRumoredPin => (56, 93, 56),
-                    },
-                    SpideyPinType::None => (0, 0, 0)
-                };
-                let selected = self.selected_pin_id == Some(pin.id.clone());
-                braille_buffer.append_pin('●', pin_term_pos, color, selected);
+
+                let v_v = visible_pins.entry(pin_term_pos).or_insert(vec!());
+                v_v.push(pin.id.clone());
             }
         }
-        self.visible_pins_id = visible_pins_id;
+
+        let mut visible_pins_id = vec!();
+        for (term_pos, pin_ids) in visible_pins {
+            // TODO: atm choosing the last pin but later somehow get mode
+            let last_pin_data = &self.all_pins.iter().find(|p| p.id==pin_ids[pin_ids.len()-1]).unwrap();
+
+            let color = match last_pin_data.data {
+                SpideyPinType::WatchParty(_)  => (255, 0, 0),
+                SpideyPinType::Trailer(_)     => (255, 255, 255),
+                SpideyPinType::Confirmed(_)   => (0, 128, 0),
+                SpideyPinType::Rumored(ref r) => match r {
+                    RumoredPin => (0, 0, 255),
+                    ConfirmedRumoredPin => (56, 93, 56),
+                },
+                SpideyPinType::None => (0, 0, 0)
+            };
+            let selected = self.selected_pin_id == Some(last_pin_data.id.clone());
+            visible_pins_id.push(last_pin_data.id.clone());
+            braille_buffer.append_pin('●', term_pos, color, selected);
+        }
+
+        // TODO: problem - its shuffling visible pins id every time its rendered
+        // using a cheap technique atm - check if elements are same if yes, no change
+        if !self.are_vec_same(&self.visible_pins_id, &visible_pins_id) || self.visible_pins_id.len() == 0 {
+            self.visible_pins_id = visible_pins_id;
+        }
+    }
+
+    fn are_vec_same (&self, vec1: &Vec<String>, vec2: &Vec<String>) -> bool {
+        for i in vec1 {
+            if !vec2.contains(i) {
+                return false
+            }
+        }
+        true
     }
 
     pub fn increament_selected_pin_id(&mut self) -> String {
         let current_selected_pin_id = if let Some(ref selected_pin) = self.selected_pin_id {
             let prev_sl_idx = self.visible_pins_id.iter().position(|p| p==selected_pin).unwrap();
-            if prev_sl_idx < self.visible_pins_id.len() - 1 { // TODO: is -1 correct
+
+            if prev_sl_idx < self.visible_pins_id.len() - 1 {
                 &self.visible_pins_id[prev_sl_idx + 1]
             } else {
                 &self.visible_pins_id[0]
@@ -277,9 +302,7 @@ impl Pins {
         } else {
             &self.visible_pins_id[0]
         };
-        
-        // self.selected_pin_id = Some(current_selected_pin_id.to_string()); //TODO: idts we need
-        // to do it here
+
         current_selected_pin_id.to_string()
     }
 }
