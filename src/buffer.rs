@@ -1,4 +1,3 @@
-use crate::config::{MAX_LINE_COORD_NEGATIVE, MAX_LINE_COORD};
 
 pub struct TerminalVal {
     pub value: char,
@@ -24,11 +23,11 @@ impl Buffer {
             coord: coord,
             color: color,
             highlight: highlight
-        }
+        };
         self.buffer.push(term_val);
     }
 
-    pub fn coord_val(&self, coord: (u32, u32)) -> Option<TerminalVal> {
+    pub fn coord_val(&self, coord: (u32, u32)) -> Option<&TerminalVal> {
         self.buffer.iter().find(|term_val| term_val.coord==coord)
     }
 

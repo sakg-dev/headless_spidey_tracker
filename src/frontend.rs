@@ -9,7 +9,7 @@ use crossterm::{
     cursor,
     style::{self, Stylize}
 };
-use crate::{map, buffer, pin};
+use crate::{map, buffer, pins};
 
 pub struct Frontend {
     pub width: u16,
@@ -24,7 +24,7 @@ pub struct MapChanges {
     pub zoom: Option<u32>
 }
 
-pub struct MapChanges {
+pub struct PinChanges {
     pub selected_pin: Option<String>
 }
 
@@ -58,14 +58,14 @@ impl Frontend {
         self.flush();
     }
 
-    pub fn on_event(&self, max_zoom: u32, map: &map::Map, spidey_pins: &mut pin::Pins) -> ChangesType {
+    pub fn on_event(&self, max_zoom: u32, map: &map::Map, spidey_pins: &mut pins::Pins) -> ChangesType {
         if poll(Duration::from_millis(100)).unwrap() {
-            let mut map_changes = Changes {
+            let mut map_changes = MapChanges {
                 coord: None,
                 zoom: None
             };
 
-            let mut pin_changes = Changes {
+            let mut pin_changes = PinChanges {
                 selected_pin: None
             };
 
@@ -90,10 +90,10 @@ impl Frontend {
                 _ => ()
             };
 
-            if map.changes.coord.is_some() | map.changes.zoom.is_some() {
-                ChangesType::Change::Map(map_changes)
+            if map_changes.coord.is_some() | map_changes.zoom.is_some() {
+                ChangesType::Change(Changes::Map(map_changes))
             } else if pin_changes.selected_pin.is_some() {
-                ChangesType::Change::Pin(pin_changes)
+                ChangesType::Change(Changes::Pin(pin_changes))
             } else if quit {
                 ChangesType::Quit
             } else {
@@ -112,7 +112,7 @@ impl Frontend {
         self.columns = columns;
     }
 
-    pub fn render_buffer(&mut self, buffer: Vec<buffer::TerminalVal>) {
+    pub fn render_buffer(&mut self, buffer: &Vec<buffer::TerminalVal>) {
         for term_val in buffer {
             let (x, y) = term_val.coord;
             let (r, g, b) = term_val.color;
@@ -120,7 +120,7 @@ impl Frontend {
 
             self.stdout.queue(cursor::MoveTo(x as u16, y as u16)).unwrap();
 
-            if term_val.highlighted {
+            if term_val.highlight {
                 self.stdout.queue(style::PrintStyledContent(term_val.value.with(color).on(style::Color::Yellow))).unwrap();
             } else {
                 self.stdout.queue(style::PrintStyledContent(term_val.value.with(color))).unwrap();

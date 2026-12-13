@@ -232,7 +232,7 @@ impl Pins {
         }
     }
 
-    pub fn transform_visible_pins_to_buffer(&mut self, width: f32, height: f32, columns: f32, rows: f32, zoom: u32, center_tile_pos: (f32, f32), pixel_scale: f32, braille_buffer: &mut buffer::BrailleBuffer) {
+    pub fn transform_visible_pins_to_buffer(&mut self, width: f32, height: f32, columns: f32, rows: f32, zoom: u32, center_tile_pos: (f32, f32), pixel_scale: f32, pin_buffer: &mut buffer::Buffer) {
         let pixel_to_col_ratio = columns / width;
         let pixel_to_row_ratio = rows / height;
     
@@ -264,14 +264,14 @@ impl Pins {
                 SpideyPinType::Trailer(_)     => (255, 255, 255),
                 SpideyPinType::Confirmed(_)   => (0, 128, 0),
                 SpideyPinType::Rumored(ref r) => match r {
-                    RumoredPin => (0, 0, 255),
-                    ConfirmedRumoredPin => (56, 93, 56),
+                    RumoredPinType::RumoredPin(_) => (0, 0, 255),
+                    RumoredPinType::ConfirmedRumoredPin(_) => (56, 93, 56)
                 },
                 SpideyPinType::None => (0, 0, 0)
             };
-            let selected = self.selected_pin_id == Some(last_pin_data.id.clone());
+            let is_selected_pin = self.selected_pin_id == Some(last_pin_data.id.clone());
             visible_pins_id.push(last_pin_data.id.clone());
-            braille_buffer.append_pin('●', term_pos, color, selected);
+            pin_buffer.append('●', term_pos, color, is_selected_pin);
         }
 
         // TODO: problem - its shuffling visible pins id every time its rendered
