@@ -11,6 +11,7 @@ fn render(map: &map::Map, frontend: &mut frontend::Frontend, spidey_pins: &mut p
     let visible_tile_positions = map.get_visible_tile_positions(center_tile_pos, frontend.width as f32, frontend.height as f32);
     let dl_dir = backend::download_visible_tile_files(&visible_tile_positions, map.zoom, TILE_SOURCE, DOWNLOAD_TIMEOUT, PARALLEL_DOWNLOAD_LIMIT);
 
+    // following functions taking good time
     let visible_tiles = map.read_visible_tile_files(dl_dir, visible_tile_positions);
 
     map.transform_visible_tiles_to_buffer(visible_tiles, center_tile_pos, &mut map_buffer, TILE_EXTENT as f32, frontend.width, frontend.height, frontend.rows, frontend.columns);
@@ -18,10 +19,13 @@ fn render(map: &map::Map, frontend: &mut frontend::Frontend, spidey_pins: &mut p
     spidey_pins.transform_visible_pins_to_buffer(frontend.width as f32, frontend.height as f32, frontend.columns as f32, frontend.rows as f32, map.zoom, center_tile_pos, map.pixel_scale, &mut pin_buffer);
 
     frontend.clear();
+
     frontend.render_buffer(&map_buffer.buffer);
     frontend.render_buffer(&pin_buffer.buffer);
-    pin_buffer.clear();
+
     map_buffer.clear();
+    pin_buffer.clear();
+
     frontend.flush();
 
     Ok(())
@@ -40,6 +44,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut pin_buffer = buffer::Buffer::new();
     render(&map, &mut frontend, &mut spidey_pins, &mut map_buffer, &mut pin_buffer)?; // first render
 
+    // TODO: while rerendering, if possible, don't do the unnaccasery calculations
     loop {
         let changes_type = frontend.on_event(MAX_ZOOM, &map, &mut spidey_pins);
         match changes_type {
@@ -54,8 +59,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     // NOTE: here we haven't explicitely did resize event as that would take much
                     // resource everytime, instead when other events happen, it recalculates
                     frontend.recalculate_window_size();
-
-                    // TODO: while rerendering, if possible, don't do the unnaccasery calculations
                     render(&map, &mut frontend, &mut spidey_pins, &mut map_buffer, &mut pin_buffer)?;
                 },
                 frontend::Changes::Pin(pin_changes) => {
