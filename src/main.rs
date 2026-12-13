@@ -63,6 +63,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 frontend::Changes::Pin(pin_changes) => {
                     if let Some(hovered_pin) = pin_changes.hovered_pin {
                         spidey_pins.hovered_pin_id = Some(hovered_pin);
+                    } else if let Some(selected_pin) = pin_changes.selected_pin {
+
                     }
                     // TODO: not optimizing here as its not causing much issue atm..
                     render(&map, &mut frontend, &mut spidey_pins, &mut map_buffer, &mut pin_buffer)?;

@@ -25,7 +25,8 @@ pub struct MapChanges {
 }
 
 pub struct PinChanges {
-    pub hovered_pin: Option<String>
+    pub hovered_pin: Option<String>,
+    pub selected_pin: Option<String>
 }
 
 pub enum Changes {
@@ -66,7 +67,8 @@ impl Frontend {
             };
 
             let mut pin_changes = PinChanges {
-                hovered_pin: None
+                hovered_pin: None,
+                selected_pin: None
             };
 
             let mut quit = false;
@@ -82,8 +84,8 @@ impl Frontend {
                     KeyCode::Char('a') => map_changes.zoom = Some(map.zoom + 1),
                     KeyCode::Char('z') => map_changes.zoom = Some(map.zoom - 1),
 
-                    KeyCode::Tab   => pin_changes.hovered_pin = Some(spidey_pins.increament_hovered_pin_id()),
-                    KeyCode::Enter => pin_changes.hovered_pin = Some(spidey_pins.increament_hovered_pin_id()),
+                    KeyCode::Tab   => pin_changes.hovered_pin  = Some(spidey_pins.increament_hovered_pin_id()),
+                    KeyCode::Enter => pin_changes.selected_pin = spidey_pins.hovered_pin_id.clone(),
 
                     KeyCode::Char('q') => quit = true,
                     _ => ()
@@ -93,7 +95,7 @@ impl Frontend {
 
             if map_changes.coord.is_some() | map_changes.zoom.is_some() {
                 ChangesType::Change(Changes::Map(map_changes))
-            } else if pin_changes.hovered_pin.is_some() {
+            } else if pin_changes.hovered_pin.is_some() | pin_changes.selected_pin.is_some() {
                 ChangesType::Change(Changes::Pin(pin_changes))
             } else if quit {
                 ChangesType::Quit
