@@ -9,7 +9,6 @@ fn render(map: &map::Map, frontend: &mut frontend::Frontend, spidey_pins: &mut p
     let center_tile_pos = map.ll_to_tile_pos(map.zoom, map.lat, map.lon);
     let visible_tile_positions = map.get_visible_tile_positions(center_tile_pos, frontend.width as f32, frontend.height as f32);
     let dl_dir = backend::download_visible_tile_files(&visible_tile_positions, map.zoom, TILE_SOURCE, DOWNLOAD_TIMEOUT, PARALLEL_DOWNLOAD_LIMIT);
-    let mut braille_buffer = buffer::BrailleBuffer::new();
 
     let visible_tiles = map.read_visible_tile_files(dl_dir, visible_tile_positions);
     map.transform_visible_tiles_to_buffer(visible_tiles, center_tile_pos, &mut braille_buffer, TILE_EXTENT as f32, frontend.width, frontend.height, frontend.rows, frontend.columns);
@@ -31,6 +30,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let json_str = backend::get_req(SPIDEY_PIN_SOURCE);
     let mut spidey_pins = pin::Pins::new(json_str);
 
+    let mut map_buffer = buffer::MapBuffer::new();
+    let mut pin_buffer = buffer::PinBuffer::new();
     render(&map, &mut frontend, &mut spidey_pins)?; // first render
 
     loop {

@@ -19,16 +19,24 @@ pub struct Frontend {
     pub stdout: Stdout
 }
 
+pub struct MapChanges {
+    pub coord: Option<(f32, f32)>,
+    pub zoom: Option<u32>
+}
+
+pub struct MapChanges {
+    pub selected_pin: Option<String>
+}
+
+pub enum Changes {
+    Map(MapChanges),
+    Pin(PinChanges)
+}
+
 pub enum ChangesType {
     Change(Changes),
     None,
     Quit
-}
-
-pub struct Changes {
-    pub coord: Option<(f32, f32)>,
-    pub zoom: Option<u32>,
-    pub selected_pin: Option<String>
 }
 
 impl Frontend {
@@ -52,32 +60,40 @@ impl Frontend {
 
     pub fn on_event(&self, max_zoom: u32, map: &map::Map, spidey_pins: &mut pin::Pins) -> ChangesType {
         if poll(Duration::from_millis(100)).unwrap() {
-            let mut changes = Changes {
+            let mut map_changes = Changes {
                 coord: None,
-                zoom: None,
+                zoom: None
+            };
+
+            let mut pin_changes = Changes {
                 selected_pin: None
             };
+
             let mut quit = false;
 
             let move_by = ((max_zoom + 1) - map.zoom) as f32 / 5.0;
 
             match read().unwrap() {
                 Event::Key(event) => match event.code {
-                    KeyCode::Up | KeyCode::Char('k') => changes.coord = Some((map.lat + move_by, map.lon)),
-                    KeyCode::Down | KeyCode::Char('j') => changes.coord = Some((map.lat - move_by, map.lon)),
-                    KeyCode::Left | KeyCode::Char('h') => changes.coord = Some((map.lat, map.lon - move_by)),
-                    KeyCode::Right | KeyCode::Char('l') => changes.coord = Some((map.lat, map.lon + move_by)),
-                    KeyCode::Char('a') => changes.zoom = Some(map.zoom + 1),
-                    KeyCode::Char('z') => changes.zoom = Some(map.zoom - 1),
+                    KeyCode::Up    | KeyCode::Char('k') => map_changes.coord = Some((map.lat + move_by, map.lon)),
+                    KeyCode::Down  | KeyCode::Char('j') => map_changes.coord = Some((map.lat - move_by, map.lon)),
+                    KeyCode::Left  | KeyCode::Char('h') => map_changes.coord = Some((map.lat, map.lon - move_by)),
+                    KeyCode::Right | KeyCode::Char('l') => map_changes.coord = Some((map.lat, map.lon + move_by)),
+                    KeyCode::Char('a') => map_changes.zoom = Some(map.zoom + 1),
+                    KeyCode::Char('z') => map_changes.zoom = Some(map.zoom - 1),
+
+                    KeyCode::Tab => pin_changes.selected_pin = Some(spidey_pins.increament_selected_pin_id()),
+
                     KeyCode::Char('q') => quit = true,
-                    KeyCode::Tab => changes.selected_pin = Some(spidey_pins.increament_selected_pin_id()),
                     _ => ()
-                }
+                },
                 _ => ()
             };
 
-            if changes.coord.is_some() | changes.zoom.is_some() | changes.selected_pin.is_some() {
-                ChangesType::Change(changes)
+            if map.changes.coord.is_some() | map.changes.zoom.is_some() {
+                ChangesType::Change::Map(map_changes)
+            } else if pin_changes.selected_pin.is_some() {
+                ChangesType::Change::Pin(pin_changes)
             } else if quit {
                 ChangesType::Quit
             } else {

@@ -4,7 +4,7 @@ use std::{
 };
 use mvt_reader::{Reader, feature::{Feature}};
 use geo_types::{geometry::{Line, Coord}};
-use crate::{backend, buffer};
+use crate::{backend, buffer, braille};
 
 pub struct Map {
     pub zoom        : u32,
@@ -165,7 +165,7 @@ impl Map {
         line_struct
     }
 
-    pub fn transform_visible_tiles_to_buffer(&self, visible_tiles: Vec<Tile>, center_tile_pos: (f32, f32), braille_buffer: &mut buffer::BrailleBuffer, tile_extent: f32, width:u16, height:u16, rows:u16, cols:u16) {
+    pub fn transform_visible_tiles_to_buffer(&self, visible_tiles: Vec<Tile>, center_tile_pos: (f32, f32), map_buffer: &mut buffer::Buffer, tile_extent: f32, width:u16, height:u16, rows:u16, cols:u16) {
         let non_acc_center_tile_pos = (
             center_tile_pos.0 as u32,
             center_tile_pos.1 as u32
@@ -229,10 +229,14 @@ impl Map {
                                 // LATER_TODO: what if line start is negative but end is positive or vice versa?
                                 if (line_start.0 > 0 && line_start.1 > 0) && (line_end.0 > 0 && line_end.1 > 0) {
                                     let line_vector = (end_x as i32 - start_x as i32, end_y as i32 - start_y as i32);
-                                    let braille_symbol = buffer::choose_braille_symbol(line_vector); // (start_symbol, end_symbol)
+                                    let braille_symbol = braille::choose_braille_symbol(line_vector); // (start_symbol, end_symbol)
                                     let line_start = (line_start.0 as u32, line_start.1 as u32);
                                     let line_end = (line_end.0 as u32, line_end.1 as u32);
-                                    braille_buffer.append(braille_symbol, line_start, line_end);
+
+                                    let start_symbol = append_or_merge_symbol(&mut map_buffer, braille_symbol.0, line_start);
+                                    let end_symbol   = append_or_merge_symbol(&mut map_buffer, braille_symbol.1, line_end);
+                                    map_buffer.append(start_symbol, line_start.0, line_start.1);
+                                    map_buffer.append(end_symbol, line_end.0, line_end.1);
                                 }
                             }
                         }
@@ -240,6 +244,21 @@ impl Map {
                     _ => panic!("we can't handle it")
                 }
             }
+        }
+    }
+
+    fn append_or_merge_symbol(&mut self, map_buffer: &buffer::Buffer, symbol: char, coord: (u32, u32)) -> char {
+        match map_buffer.coord_val(coord) {
+            Some(term_val) => {
+                let prev_symbol = map_buffer.remove(line_start);
+
+                if let Some(merged_symbol) = braille.merge_symbol(term_val.value, symbol) {
+                    merged_symbol
+                } else { 
+                    symbol
+                }
+            },
+            None => symbol
         }
     }
 }
