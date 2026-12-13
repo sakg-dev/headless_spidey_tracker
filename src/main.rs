@@ -11,7 +11,6 @@ fn render(map: &map::Map, frontend: &mut frontend::Frontend, spidey_pins: &mut p
     let visible_tile_positions = map.get_visible_tile_positions(center_tile_pos, frontend.width as f32, frontend.height as f32);
     let dl_dir = backend::download_visible_tile_files(&visible_tile_positions, map.zoom, TILE_SOURCE, DOWNLOAD_TIMEOUT, PARALLEL_DOWNLOAD_LIMIT);
 
-    // following functions taking good time
     let visible_tiles = map.read_visible_tile_files(dl_dir, visible_tile_positions);
 
     map.transform_visible_tiles_to_buffer(visible_tiles, center_tile_pos, &mut map_buffer, TILE_EXTENT as f32, frontend.width, frontend.height, frontend.rows, frontend.columns);
@@ -62,9 +61,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     render(&map, &mut frontend, &mut spidey_pins, &mut map_buffer, &mut pin_buffer)?;
                 },
                 frontend::Changes::Pin(pin_changes) => {
-                    if let Some(selected_pin) = pin_changes.selected_pin {
-                        spidey_pins.selected_pin_id = Some(selected_pin);
+                    if let Some(hovered_pin) = pin_changes.hovered_pin {
+                        spidey_pins.hovered_pin_id = Some(hovered_pin);
                     }
+                    // TODO: not optimizing here as its not causing much issue atm..
                     render(&map, &mut frontend, &mut spidey_pins, &mut map_buffer, &mut pin_buffer)?;
                 }
             },

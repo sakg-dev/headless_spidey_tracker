@@ -110,7 +110,7 @@ fn to_string(v: &json::JsonValue) -> Option<String> {
 }
 
 pub struct Pins {
-    pub selected_pin_id: Option<String>,
+    pub hovered_pin_id: Option<String>,
     pub all_pins: Vec<SpideyPin>,
     pub visible_pins_id: Vec<String>
 }
@@ -226,7 +226,7 @@ impl Pins {
         }
 
         Pins {
-            selected_pin_id: None,
+            hovered_pin_id: None,
             all_pins: all_pins,
             visible_pins_id: vec!()
         }
@@ -269,9 +269,9 @@ impl Pins {
                 },
                 SpideyPinType::None => (0, 0, 0)
             };
-            let is_selected_pin = self.selected_pin_id == Some(last_pin_data.id.clone());
+            let is_hovered_pin = self.hovered_pin_id == Some(last_pin_data.id.clone());
             visible_pins_id.push(last_pin_data.id.clone());
-            pin_buffer.append('●', term_pos, color, is_selected_pin);
+            pin_buffer.append('●', term_pos, color, is_hovered_pin);
         }
 
         // TODO: problem - its shuffling visible pins id every time its rendered
@@ -290,9 +290,9 @@ impl Pins {
         true
     }
 
-    pub fn increament_selected_pin_id(&mut self) -> String {
-        let current_selected_pin_id = if let Some(ref selected_pin) = self.selected_pin_id {
-            let prev_sl_idx = self.visible_pins_id.iter().position(|p| p==selected_pin).unwrap();
+    pub fn increament_hovered_pin_id(&mut self) -> String {
+        let current_hovered_pin_id = if let Some(ref hovered_pin) = self.hovered_pin_id {
+            let prev_sl_idx = self.visible_pins_id.iter().position(|p| p==hovered_pin).unwrap();
 
             if prev_sl_idx < self.visible_pins_id.len() - 1 {
                 &self.visible_pins_id[prev_sl_idx + 1]
@@ -303,7 +303,7 @@ impl Pins {
             &self.visible_pins_id[0]
         };
 
-        current_selected_pin_id.to_string()
+        current_hovered_pin_id.to_string()
     }
 }
 
