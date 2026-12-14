@@ -1,13 +1,15 @@
 use crate::{ buffer, pins };
 
 pub struct ListOfPin {
+    pub hovered_pin: String,
     pub pins_data: Vec<pins::SpideyPin>,
-    bb: ((u32, u32), (u32, u32)) // tl, br
+    bb: ((u32, u32), (u32, u32)), // tl, br
 }
 
 impl ListOfPin {
     pub fn new(pins_data: Vec<pins::SpideyPin>, bb: ((u32, u32), (u32, u32))) -> Self {
         ListOfPin {
+            hovered_pin: pins_data[0].id.clone(),
             pins_data: pins_data,
             bb: bb
         }
@@ -45,14 +47,18 @@ impl ListOfPin {
         let mut line = 1;
         for pin_data in self.pins_data.clone() {
             let clr = pins::get_clr_pin(&pin_data.data);
-            panel_buffer.append('●', (bb.0.0 + 1, bb.0.1 + line), clr, false);
-            panel_buffer.append(' ', (bb.0.0 + 2, bb.0.1 + line), clr, false);
-            panel_buffer.append('-', (bb.0.0 + 3, bb.0.1 + line), clr, false);
-            panel_buffer.append(' ', (bb.0.0 + 4, bb.0.1 + line), clr, false);
+            let highlighted = self.hovered_pin == pin_data.id;
+
+            panel_buffer.append('●', (bb.0.0 + 1, bb.0.1 + line), clr, highlighted);
+            panel_buffer.append(' ', (bb.0.0 + 2, bb.0.1 + line), clr, highlighted);
+            panel_buffer.append('-', (bb.0.0 + 3, bb.0.1 + line), clr, highlighted);
+            panel_buffer.append(' ', (bb.0.0 + 4, bb.0.1 + line), clr, highlighted);
             let s = pin_data.title.as_bytes();
+
             for i in 0..pin_data.title.len() {
-                panel_buffer.append(s[i] as char, (bb.0.0 + 5 + i as u32, bb.0.1 + line), clr, false);
+                panel_buffer.append(s[i] as char, (bb.0.0 + 5 + i as u32, bb.0.1 + line), clr, highlighted);
             }
+
             line += 1;
         }
     }

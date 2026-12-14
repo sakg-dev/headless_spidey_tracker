@@ -44,6 +44,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut pin_buffer = buffer::Buffer::new();
     let mut panel_buffer = buffer::Buffer::new();
 
+    let mut panel:Option<panel::ListOfPin> = None;
+
     render(&map, &mut frontend, &mut spidey_pins, &mut map_buffer, &mut pin_buffer)?; // first render
 
     // TODO: while rerendering, if possible, don't do the unnaccasery calculations
@@ -64,21 +66,47 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     render(&map, &mut frontend, &mut spidey_pins, &mut map_buffer, &mut pin_buffer)?;
                 },
                 frontend::Changes::Pin(pin_changes) => {
-                    if let Some(hovered_pin) = pin_changes.hovered_pin {
-                        spidey_pins.hovered_pin_id = Some(hovered_pin);
-                        render(&map, &mut frontend, &mut spidey_pins, &mut map_buffer, &mut pin_buffer)?;
-                    } else if let Some(selected_pin_id) = pin_changes.selected_pin {
-                        // let pins::SpideyPin { lng, lat, ..} = spidey_pins.all_pins.iter().find(|p|p.id==selected_pin_id).unwrap();
-                        let (term_coord, normalized_pins_id) = spidey_pins.normalized_visible_pins.iter().find(|(_, ids)| ids.contains(&selected_pin_id)).unwrap();
+                    if frontend.mode == 0 {
+                        if let Some(hovered_pin) = pin_changes.hovered_pin {
+                            spidey_pins.hovered_pin_id = Some(hovered_pin);
+                            render(&map, &mut frontend, &mut spidey_pins, &mut map_buffer, &mut pin_buffer)?;
+                        } else if let Some(selected_pin_id) = pin_changes.selected_pin {
+                            frontend.mode = 1;
+                            let (term_coord, normalized_pins_id) = spidey_pins.normalized_visible_pins.iter().find(|(_, ids)| ids.contains(&selected_pin_id)).unwrap();
 
-                        let normalized_pins_data = normalized_pins_id.into_iter().map(|p_id| spidey_pins.all_pins.iter().find(|p|p.id==*p_id).unwrap().clone()).collect::<Vec<_>>();
-                        let panel = panel::ListOfPin::new(normalized_pins_data, ((70, 0), (100, 100)));
-                        panel.transform_list_to_buffer(&mut panel_buffer, frontend.rows, frontend.columns);
-                        frontend.render_buffer(&panel_buffer.buffer);
-                        panel_buffer.clear();
-                        frontend.flush();
+                            let normalized_pins_data = normalized_pins_id.into_iter().map(|p_id| spidey_pins.all_pins.iter().find(|p|p.id==*p_id).unwrap().clone()).collect::<Vec<_>>();
+                            panel = Some(panel::ListOfPin::new(normalized_pins_data, ((70, 0), (100, 100))));
+                            panel.as_mut().unwrap().transform_list_to_buffer(&mut panel_buffer, frontend.rows, frontend.columns);
+                            frontend.render_buffer(&panel_buffer.buffer);
+                            panel_buffer.clear();
+                            frontend.flush();
+                        }
+                        // TODO: not optimizing here as its not causing much issue atm..
+                    } else if frontend.mode == 1 {
+                        if let Some(direction) = pin_changes.hovered_pin {
+                            let prev_hov_pin_idx = panel.as_ref().unwrap().pins_data.iter().position(|p|p.id==panel.as_ref().unwrap().hovered_pin).unwrap();
+                            let new_hov_pin_idx = if direction == String::from("up") {
+                                if prev_hov_pin_idx == 0 {
+                                    &panel.as_ref().unwrap().pins_data.len()-1
+                                } else {
+                                    prev_hov_pin_idx-1
+                                }
+                            } else {
+                                if prev_hov_pin_idx == &panel.as_ref().unwrap().pins_data.len()-1 {
+                                    0
+                                } else {
+                                    prev_hov_pin_idx+1
+                                }
+                            };
+                            panel.as_mut().unwrap().hovered_pin = panel.as_ref().unwrap().pins_data[new_hov_pin_idx].id.to_string();
+                            panel.as_mut().unwrap().transform_list_to_buffer(&mut panel_buffer, frontend.rows, frontend.columns);
+                            frontend.render_buffer(&panel_buffer.buffer);
+                            panel_buffer.clear();
+                            frontend.flush();
+                        } else if let Some(_) = pin_changes.selected_pin {
+
+                        }
                     }
-                    // TODO: not optimizing here as its not causing much issue atm..
                 }
             },
             frontend::ChangesType::Quit => break,

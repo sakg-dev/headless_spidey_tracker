@@ -16,7 +16,8 @@ pub struct Frontend {
     pub height: u16,
     pub columns: u16,
     pub rows: u16,
-    pub stdout: Stdout
+    pub stdout: Stdout,
+    pub mode: u32 // mode as in where focusing atm - map:0, panel:1
 }
 
 pub struct MapChanges {
@@ -49,7 +50,8 @@ impl Frontend {
             height: height,
             columns: columns,
             rows: rows,
-            stdout: stdout
+            stdout: stdout,
+            mode: 0
         }
     }
 
@@ -61,45 +63,74 @@ impl Frontend {
 
     pub fn on_event(&self, max_zoom: u32, map: &map::Map, spidey_pins: &mut pins::Pins) -> ChangesType {
         if poll(Duration::from_millis(100)).unwrap() {
-            let mut map_changes = MapChanges {
-                coord: None,
-                zoom: None
-            };
+            if self.mode == 0 { // Main mode
+                let mut map_changes = MapChanges {
+                    coord: None,
+                    zoom: None
+                };
 
-            let mut pin_changes = PinChanges {
-                hovered_pin: None,
-                selected_pin: None
-            };
+                let mut pin_changes = PinChanges {
+                    hovered_pin: None,
+                    selected_pin: None
+                };
 
-            let mut quit = false;
+                let mut quit = false;
 
-            let move_by = ((max_zoom + 1) - map.zoom) as f32 / 5.0;
+                let move_by = ((max_zoom + 1) - map.zoom) as f32 / 5.0;
 
-            match read().unwrap() {
-                Event::Key(event) => match event.code {
-                    KeyCode::Up    | KeyCode::Char('k') => map_changes.coord = Some((map.lat + move_by, map.lon)),
-                    KeyCode::Down  | KeyCode::Char('j') => map_changes.coord = Some((map.lat - move_by, map.lon)),
-                    KeyCode::Left  | KeyCode::Char('h') => map_changes.coord = Some((map.lat, map.lon - move_by)),
-                    KeyCode::Right | KeyCode::Char('l') => map_changes.coord = Some((map.lat, map.lon + move_by)),
-                    KeyCode::Char('a') => map_changes.zoom = Some(map.zoom + 1),
-                    KeyCode::Char('z') => map_changes.zoom = Some(map.zoom - 1),
+                match read().unwrap() {
+                    Event::Key(event) => match event.code {
+                        KeyCode::Up    | KeyCode::Char('k') => map_changes.coord = Some((map.lat + move_by, map.lon)),
+                        KeyCode::Down  | KeyCode::Char('j') => map_changes.coord = Some((map.lat - move_by, map.lon)),
+                        KeyCode::Left  | KeyCode::Char('h') => map_changes.coord = Some((map.lat, map.lon - move_by)),
+                        KeyCode::Right | KeyCode::Char('l') => map_changes.coord = Some((map.lat, map.lon + move_by)),
+                        KeyCode::Char('a') => map_changes.zoom = Some(map.zoom + 1),
+                        KeyCode::Char('z') => map_changes.zoom = Some(map.zoom - 1),
 
-                    KeyCode::Tab   => pin_changes.hovered_pin  = Some(spidey_pins.increament_hovered_pin_id()),
-                    KeyCode::Enter => pin_changes.selected_pin = spidey_pins.hovered_pin_id.clone(),
+                        KeyCode::Tab   => pin_changes.hovered_pin  = Some(spidey_pins.increament_hovered_pin_id()),
+                        KeyCode::Enter => pin_changes.selected_pin = spidey_pins.hovered_pin_id.clone(),
 
-                    KeyCode::Char('q') => quit = true,
+                        KeyCode::Char('q') => quit = true,
+                        _ => ()
+                    },
                     _ => ()
-                },
-                _ => ()
-            };
+                };
 
-            if map_changes.coord.is_some() | map_changes.zoom.is_some() {
-                ChangesType::Change(Changes::Map(map_changes))
-            } else if pin_changes.hovered_pin.is_some() | pin_changes.selected_pin.is_some() {
-                ChangesType::Change(Changes::Pin(pin_changes))
-            } else if quit {
-                ChangesType::Quit
-            } else {
+                if map_changes.coord.is_some() | map_changes.zoom.is_some() {
+                    ChangesType::Change(Changes::Map(map_changes))
+                } else if pin_changes.hovered_pin.is_some() | pin_changes.selected_pin.is_some() {
+                    ChangesType::Change(Changes::Pin(pin_changes))
+                } else if quit {
+                    ChangesType::Quit
+                } else {
+                    ChangesType::None
+                }
+            } else if self.mode == 1 { // Panel Mode
+                let mut pin_changes = PinChanges {
+                    hovered_pin: None,
+                    selected_pin: None
+                };
+                let mut quit = false;
+                // kinda bad but utilizing PinChanges, change in the future TODO
+                match read().unwrap() {
+                    Event::Key(event) => match event.code {
+                        KeyCode::Up    | KeyCode::Char('k') => pin_changes.hovered_pin = Some(String::from("up")),
+                        KeyCode::Down  | KeyCode::Char('j') => pin_changes.hovered_pin = Some(String::from("down")),
+                        KeyCode::Enter => pin_changes.selected_pin = Some(String::from(".")), // js sending signal
+                        KeyCode::Char('q') => quit = true,
+                        _ => ()
+                    },
+                    _ => ()
+                }
+
+                if pin_changes.hovered_pin.is_some() || pin_changes.selected_pin.is_some() {
+                    ChangesType::Change(Changes::Pin(pin_changes))
+                } else if quit == true {
+                    ChangesType::Quit
+                } else {
+                    ChangesType::None
+                }
+            } else { // Scary Mode - harder to escape than vim
                 ChangesType::None
             }
         } else {
