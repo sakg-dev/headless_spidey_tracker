@@ -89,50 +89,66 @@ impl PinView {
 
         draw_panel(bb, &mut panel_buffer, (40, 0, 185));
 
-        let mut line = 1;
         let clr = pins::get_clr_pin(&self.pin_data.data);
+        let mut col = bb.0.0 + 1;
+        let mut line = bb.0.1 + 1;
 
         match self.pin_data.data {
             pins::SpideyPinType::WatchParty(ref data) => {
-                // pub image_src             : Option<String>,
-                // pub card_thumb_img        : Option<String>,
-                // pub content_creator_name  : Option<String>,
-                // pub msg_center_ticker_msg : Option<String>,
-                // pub watch_party_date_time : Option<String>,
-                // pub watch_party_link      : Option<String>,
-                // pub watch_party_save_date_label : Option<String>,
-                // pub watch_party_save_date_icons : Option<String>,
-                // pub watch_party_copy      : Option<String>,
-                // pub watch_party_cta_text  : Option<String>,
-                // pub url                   : Option<String>,
-                // pub created_at            : Option<String>,
-                // pub hidden                : Option<bool>
-
-                // println!("\x1B]8;;https://example.org\x1B\\link text\x1B]8;;\x1B\\\n");
-                if let Some(img_src) = &data.image_src {
-                    // col = append_string(format!("image: {}", img_src), &mut panel_buffer, line, col, bb, clr, false, columns);
-                    // println!("{}, {}", col+bb.0.0, columns);
-                    // println!("{:?}", String::from("Hey this is what I have been looking for, test testtest testtesttest testtesttesttest testtesttesttesttest testtesttesttesttesttest").as_bytes().chunks((columns as u32-bb.0.0) as usize));
-                    let s = format!("image: {}", img_src);
-                    let mut col = bb.0.0 + 1;
-                    let mut line = bb.0.1 + 1;
-                    append_string(format!("image: {}", img_src), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true);
-                    // panic!();
+                if let Some(img_src) = &data.image_src { append_string(format!("image: {}", img_src), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
+                if let Some(card_thumb_img) = &data.card_thumb_img { line+=1; append_string(format!("card thumb image: {}", card_thumb_img), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
+                if let Some(content_creator_name) = &data.content_creator_name { line+=1; append_string(format!("By: {}", content_creator_name), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
+                if let Some(msg_center_ticker_msg) = &data.msg_center_ticker_msg { line+=1; append_string(format!("Message from Center Ticker: {}", msg_center_ticker_msg), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
+                if let Some(watch_party_date_time) = &data.watch_party_date_time { line+=1; append_string(format!("WatchParty Date: {}", watch_party_date_time), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
+                if let Some(watch_party_link) = &data.watch_party_link { line+=1; append_string(format!("WatchParty Link: {}", watch_party_link), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
+                if let Some(url) = &data.url { line+=1; append_string(format!("Link: {}", url), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
+            },
+            pins::SpideyPinType::Trailer(ref data)    => {
+                if let Some(img_src) = &data.image_src { append_string(format!("image: {}", img_src), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
+                if let Some(card_thumb_img) = &data.card_thumb_img { line+=1; append_string(format!("card thumb image: {}", card_thumb_img), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
+                if let Some(trailer_src) = &data.trailer_src { line+=1; append_string(format!("Trailer Link: {}", trailer_src), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
+                if let Some(url) = &data.url { line+=1; append_string(format!("Link: {}", url), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
+            },
+            pins::SpideyPinType::Confirmed(ref data)  => {
+                if let Some(img_src) = &data.image_src { append_string(format!("image: {}", img_src), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
+                if let Some(card_thumb_img) = &data.card_thumb_img { line+=1; append_string(format!("card thumb image: {}", card_thumb_img), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
+                if let Some(pano_ticker_msg) = &data.pano_ticker_msg { line+=1; append_string(format!("ticker msg: {}", pano_ticker_msg), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
+                if let Some(google_maps_embed_pano_url) = &data.google_maps_embed_pano_url { line+=1; append_string(format!("Map Pano Link: {}", google_maps_embed_pano_url.join(", ")), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
+                if let Some(lightbox_media_source) = &data.lightbox_media_source { line+=1; append_string(format!("Lightbox Source: {}", lightbox_media_source), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
+                if let Some(url) = &data.url { line+=1; append_string(format!("Link: {}", url), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
+            },
+            pins::SpideyPinType::Rumored(ref pin)    => match pin {
+                pins::RumoredPinType::RumoredPin(data)          => {
+                    if let Some(img_src) = &data.image_src { append_string(format!("image: {}", img_src), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
+                    if let Some(card_thumb_img) = &data.card_thumb_img { line+=1; append_string(format!("card thumb image: {}", card_thumb_img), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
+                    if let Some(lightbox_video_src) = &data.lightbox_video_src { line+=1; append_string(format!("lightbox video: {}", lightbox_video_src), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
+                    if let Some(lightbox_images) = &data.lightbox_images { line+=1; append_string(format!("Lighbox images: {}", lightbox_images.join(", ")), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
+                    if let Some(location) = &data.location { line+=1; append_string(format!("Location: {}", location), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
+                    if let Some(display_location) = &data.display_location { line+=1; append_string(format!("Display location: {}", display_location), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
+                    if let Some(url) = &data.url { line+=1; append_string(format!("Link: {}", url), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
+                    if let Some(fan_x_handle) = &data.fan_x_handle { line+=1; append_string(format!("Fan X Handle: {}", fan_x_handle), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
+                    if let Some(x_msg) = &data.x_msg { line+=1; append_string(format!("X Message: {}", x_msg), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
+                },
+                pins::RumoredPinType::ConfirmedRumoredPin(data) => {
+                    if let Some(img_src) = &data.image_src { append_string(format!("image: {}", img_src), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
+                    if let Some(card_thumb_img) = &data.card_thumb_img { line+=1; append_string(format!("card thumb image: {}", card_thumb_img), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
+                    if let Some(lightbox_video_src) = &data.lightbox_video_src { line+=1; append_string(format!("lightbox video: {}", lightbox_video_src), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
+                    if let Some(lightbox_images) = &data.lightbox_images { line+=1; append_string(format!("Lighbox images: {}", lightbox_images.join(", ")), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
+                    if let Some(location) = &data.location { line+=1; append_string(format!("Location: {}", location), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
+                    if let Some(display_location) = &data.display_location { line+=1; append_string(format!("Display location: {}", display_location), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
+                    if let Some(url) = &data.url { line+=1; append_string(format!("Link: {}", url), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
+                    if let Some(fan_x_handle) = &data.fan_x_handle { line+=1; append_string(format!("Fan X Handle: {}", fan_x_handle), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
+                    if let Some(x_msg) = &data.x_msg { line+=1; append_string(format!("X Message: {}", x_msg), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
                 }
             },
-            pins::SpideyPinType::Trailer(ref data)    => (),
-            pins::SpideyPinType::Confirmed(ref data)  => (),
-            pins::SpideyPinType::Rumored(ref data)    => (),
             pins::SpideyPinType::None => (),
         }
     }
 }
 
-fn append_string(s: String, panel_buffer: &mut buffer::Buffer, line: &mut u32, col: &mut u32, bb:((u32, u32), (u32, u32)), clr: (u8, u8, u8), highlighted: bool, columns: u16, link_trait: bool) {
-    if link_trait {
-        // divide string into chunks(columns) and js render
-        // let padding = col - bb.0.0;
-        let chunks = s.as_bytes().chunks((columns as u32-bb.0.0-2) as usize).collect::<Vec<_>>();
+fn append_string(s: String, panel_buffer: &mut buffer::Buffer, line: &mut u32, col: &mut u32, bb:((u32, u32), (u32, u32)), clr: (u8, u8, u8), highlighted: bool, columns: u16, splittable: bool) {
+    if splittable {
+        let chunks = s.as_bytes().chunks((columns as u32-bb.0.0 - 2) as usize).collect::<Vec<_>>();
         for chunk in chunks {
             for i in 0..chunk.len() {
                 panel_buffer.append(chunk[i] as char, (*col + i as u32, *line), clr, highlighted);

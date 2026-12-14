@@ -138,7 +138,7 @@ impl Pins {
                 "trailer" => SpideyPinType::Trailer( TrailerPin {
                     image_src             : to_string(&pin["imageSrc"]),
                     card_thumb_img        : to_string(&pin["cardThumbImg"]),
-                    trailer_src           : to_string(&pin["trailerSrc"]),
+                    trailer_src           : to_string(&pin["trailer_src"]),
                     url                   : to_string(&pin["url"]),
                     created_at            : to_string(&pin["createdAt"])
                 }),
