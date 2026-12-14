@@ -76,7 +76,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             let (term_coord, normalized_pins_id) = spidey_pins.normalized_visible_pins.iter().find(|(_, ids)| ids.contains(&selected_pin_id)).unwrap();
 
                             let normalized_pins_data = normalized_pins_id.into_iter().map(|p_id| spidey_pins.all_pins.iter().find(|p|p.id==*p_id).unwrap().clone()).collect::<Vec<_>>();
-                            // panel = Some(panel::ListOfPin::new(normalized_pins_data, ((70, 0), (100, 100))));
                             panel = Some(panel::Panel::ListOfPin(panel::ListOfPin::new(normalized_pins_data, ((70, 0), (100, 100)))));
                             if let panel::Panel::ListOfPin(lop) = panel.as_mut().unwrap() {
                                 lop.transform_list_to_buffer(&mut panel_buffer, frontend.rows, frontend.columns);
@@ -85,7 +84,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             panel_buffer.clear();
                             frontend.flush();
                         }
-                        // TODO: not optimizing here as its not causing much issue atm..
                     } else if frontend.mode == 1 {
                         if let Some(direction) = pin_changes.hovered_pin {
                             if let panel::Panel::ListOfPin(lop) = panel.as_mut().unwrap() {
@@ -114,7 +112,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             if let panel::Panel::ListOfPin(lop) = panel.as_ref().unwrap() {
                                 let selected_pin_id = lop.hovered_pin.clone();
                                 let pin_data = lop.pins_data.iter().find(|p|p.id==selected_pin_id).unwrap().clone();
-                                // panel = Some(panel::PinView::new(pin_data, ((70, 0), (100, 100))));
                                 panel = Some(panel::Panel::PinView(panel::PinView::new(pin_data, ((70, 0), (100, 100)))));
                             }
                             if let panel::Panel::PinView(pv) = panel.as_mut().unwrap() {

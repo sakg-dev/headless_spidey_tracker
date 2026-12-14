@@ -10,11 +10,10 @@
     - [x] Give diff clrs
     - [x] Make pins selectable
 - [ ] Pin Panel:
-    - [ ] Pin can be normalized, if yes, we can do these:
-        - [ ] zoomin in that direction and stop just before the pins go outside window, then let one select which pin. If we have done max zoom in still the selected pin is normalized one, show list of those in right side.
-        - [ ] OR just show the list of normalized in right side
-    - [ ] Show the panel in rightside
-    - [ ] Close it through Esc
+    - [x] Show the list of pins that were normalized
+    - [ ] When clicked show the pin data
+    - [ ] Implement seperate frontend controls like Esc in specific pin for going back to list then rmv panel
+- [ ] Structured Code
 - [ ] Better UI as in show loading when loading map etc as it is in the site
 - [ ] Optimize
     - [ ] Event change as pin change - no need to full render
