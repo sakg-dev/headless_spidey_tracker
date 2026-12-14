@@ -44,7 +44,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut pin_buffer = buffer::Buffer::new();
     let mut panel_buffer = buffer::Buffer::new();
 
-    let mut panel:Option<panel::ListOfPin> = None;
+    // let mut panel:Option<panel::ListOfPin> = None;
+    let mut panel:Option<panel::Panel> = None;
 
     render(&map, &mut frontend, &mut spidey_pins, &mut map_buffer, &mut pin_buffer)?; // first render
 
@@ -75,8 +76,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             let (term_coord, normalized_pins_id) = spidey_pins.normalized_visible_pins.iter().find(|(_, ids)| ids.contains(&selected_pin_id)).unwrap();
 
                             let normalized_pins_data = normalized_pins_id.into_iter().map(|p_id| spidey_pins.all_pins.iter().find(|p|p.id==*p_id).unwrap().clone()).collect::<Vec<_>>();
-                            panel = Some(panel::ListOfPin::new(normalized_pins_data, ((70, 0), (100, 100))));
-                            panel.as_mut().unwrap().transform_list_to_buffer(&mut panel_buffer, frontend.rows, frontend.columns);
+                            // panel = Some(panel::ListOfPin::new(normalized_pins_data, ((70, 0), (100, 100))));
+                            panel = Some(panel::Panel::ListOfPin(panel::ListOfPin::new(normalized_pins_data, ((70, 0), (100, 100)))));
+                            if let panel::Panel::ListOfPin(lop) = panel.as_mut().unwrap() {
+                                lop.transform_list_to_buffer(&mut panel_buffer, frontend.rows, frontend.columns);
+                            }
                             frontend.render_buffer(&panel_buffer.buffer);
                             panel_buffer.clear();
                             frontend.flush();
@@ -84,27 +88,41 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         // TODO: not optimizing here as its not causing much issue atm..
                     } else if frontend.mode == 1 {
                         if let Some(direction) = pin_changes.hovered_pin {
-                            let prev_hov_pin_idx = panel.as_ref().unwrap().pins_data.iter().position(|p|p.id==panel.as_ref().unwrap().hovered_pin).unwrap();
-                            let new_hov_pin_idx = if direction == String::from("up") {
-                                if prev_hov_pin_idx == 0 {
-                                    &panel.as_ref().unwrap().pins_data.len()-1
+                            if let panel::Panel::ListOfPin(lop) = panel.as_mut().unwrap() {
+                                let prev_hov_pin_idx = lop.pins_data.iter().position(|p|p.id==lop.hovered_pin).unwrap();
+                                let new_hov_pin_idx = if direction == String::from("up") {
+                                    if prev_hov_pin_idx == 0 {
+                                        lop.pins_data.len()-1
+                                    } else {
+                                        prev_hov_pin_idx-1
+                                    }
                                 } else {
-                                    prev_hov_pin_idx-1
-                                }
-                            } else {
-                                if prev_hov_pin_idx == &panel.as_ref().unwrap().pins_data.len()-1 {
-                                    0
-                                } else {
-                                    prev_hov_pin_idx+1
-                                }
-                            };
-                            panel.as_mut().unwrap().hovered_pin = panel.as_ref().unwrap().pins_data[new_hov_pin_idx].id.to_string();
-                            panel.as_mut().unwrap().transform_list_to_buffer(&mut panel_buffer, frontend.rows, frontend.columns);
-                            frontend.render_buffer(&panel_buffer.buffer);
-                            panel_buffer.clear();
-                            frontend.flush();
-                        } else if let Some(_) = pin_changes.selected_pin {
-
+                                    if prev_hov_pin_idx == lop.pins_data.len()-1 {
+                                        0
+                                    } else {
+                                        prev_hov_pin_idx+1
+                                    }
+                                };
+                                lop.hovered_pin = lop.pins_data[new_hov_pin_idx].id.to_string();
+                                lop.transform_list_to_buffer(&mut panel_buffer, frontend.rows, frontend.columns);
+                                frontend.render_buffer(&panel_buffer.buffer);
+                                panel_buffer.clear();
+                                frontend.flush();
+                            }
+                        }
+                        else if let Some(_) = pin_changes.selected_pin {
+                            if let panel::Panel::ListOfPin(lop) = panel.as_ref().unwrap() {
+                                let selected_pin_id = lop.hovered_pin.clone();
+                                let pin_data = lop.pins_data.iter().find(|p|p.id==selected_pin_id).unwrap().clone();
+                                // panel = Some(panel::PinView::new(pin_data, ((70, 0), (100, 100))));
+                                panel = Some(panel::Panel::PinView(panel::PinView::new(pin_data, ((70, 0), (100, 100)))));
+                            }
+                            if let panel::Panel::PinView(pv) = panel.as_mut().unwrap() {
+                                pv.transform_list_to_buffer(&mut panel_buffer, frontend.rows, frontend.columns);
+                                frontend.render_buffer(&panel_buffer.buffer);
+                                panel_buffer.clear();
+                                frontend.flush();
+                            }
                         }
                     }
                 }
