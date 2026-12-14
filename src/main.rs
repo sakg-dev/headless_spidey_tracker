@@ -124,6 +124,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     }
                 }
             },
+            frontend::ChangesType::Back => {
+                panel = None;
+                render(&map, &mut frontend, &mut spidey_pins, &mut map_buffer, &mut pin_buffer)?;
+                // TODO: here we do a match case and close panel if its list or if
+                // its a pin_view so go back to list..
+            },
             frontend::ChangesType::Quit => break,
             frontend::ChangesType::None => ()
         }

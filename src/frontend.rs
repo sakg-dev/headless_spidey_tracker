@@ -37,6 +37,7 @@ pub enum Changes {
 
 pub enum ChangesType {
     Change(Changes),
+    Back,
     None,
     Quit
 }
@@ -111,12 +112,14 @@ impl Frontend {
                     selected_pin: None
                 };
                 let mut quit = false;
+                let mut back = false;
                 // kinda bad but utilizing PinChanges, change in the future TODO
                 match read().unwrap() {
                     Event::Key(event) => match event.code {
                         KeyCode::Up    | KeyCode::Char('k') => pin_changes.hovered_pin = Some(String::from("up")),
                         KeyCode::Down  | KeyCode::Char('j') => pin_changes.hovered_pin = Some(String::from("down")),
                         KeyCode::Enter => pin_changes.selected_pin = Some(String::from(".")), // js sending signal
+                        KeyCode::Esc       => back = true,
                         KeyCode::Char('q') => quit = true,
                         _ => ()
                     },
@@ -125,6 +128,8 @@ impl Frontend {
 
                 if pin_changes.hovered_pin.is_some() || pin_changes.selected_pin.is_some() {
                     ChangesType::Change(Changes::Pin(pin_changes))
+                } else if back == true {
+                    ChangesType::Back
                 } else if quit == true {
                     ChangesType::Quit
                 } else {
