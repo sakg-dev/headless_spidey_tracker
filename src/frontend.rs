@@ -62,7 +62,7 @@ impl Frontend {
         self.flush();
     }
 
-    pub fn on_event(&self, max_zoom: u32, map: &map::Map, spidey_pins: &mut pins::Pins) -> ChangesType {
+    pub fn on_event(&self, max_zoom: u32, map: &map::Map, spidey_pins: &pins::Pins) -> ChangesType {
         if poll(Duration::from_millis(100)).unwrap() {
             if self.mode == 0 { // Main mode
                 let mut map_changes = MapChanges {
@@ -88,8 +88,8 @@ impl Frontend {
                         KeyCode::Char('a') => map_changes.zoom = Some(map.zoom + 1),
                         KeyCode::Char('z') => map_changes.zoom = Some(map.zoom - 1),
 
-                        KeyCode::Tab   => pin_changes.hovered_pin  = Some(spidey_pins.increament_hovered_pin_id()),
-                        KeyCode::Enter => pin_changes.selected_pin = spidey_pins.hovered_pin_id.clone(),
+                        KeyCode::Tab   => pin_changes.hovered_pin  = spidey_pins.increament_hovered_pin_id(),
+                        KeyCode::Enter => if spidey_pins.hovered_pin_id.is_some() {pin_changes.selected_pin = spidey_pins.hovered_pin_id.clone()},
 
                         KeyCode::Char('q') => quit = true,
                         _ => ()
@@ -118,7 +118,7 @@ impl Frontend {
                     Event::Key(event) => match event.code {
                         KeyCode::Up    | KeyCode::Char('k') => pin_changes.hovered_pin = Some(String::from("up")),
                         KeyCode::Down  | KeyCode::Char('j') => pin_changes.hovered_pin = Some(String::from("down")),
-                        KeyCode::Enter => pin_changes.selected_pin = Some(String::from(".")), // js sending signal
+                        KeyCode::Enter => pin_changes.selected_pin = Some(String::from("")), // js sending signal
                         KeyCode::Esc       => back = true,
                         KeyCode::Char('q') => quit = true,
                         _ => ()

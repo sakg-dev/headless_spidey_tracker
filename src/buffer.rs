@@ -11,6 +11,7 @@ pub struct Buffer {
 }
 
 impl Buffer {
+    // TODO: or should we use a hashmap, coord as key to get latest only?
     pub fn new() -> Self {
         Self {
             buffer: vec!()

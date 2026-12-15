@@ -13,8 +13,7 @@
     - [x] Show the list of pins that were normalized
     - [x] When clicked show the pin data
     - [x] Implement seperate frontend controls like Esc in specific pin for going back to list then rmv panel
-- [ ] Fix unexpected bugs
-- [ ] Structured Code
+- [x] Fix unexpected bugs
 - [ ] Better UI as in show loading when loading map etc as it is in the site - everywhere that needed
 - [ ] Optimize
     - [ ] Event change as pin change - no need to full render

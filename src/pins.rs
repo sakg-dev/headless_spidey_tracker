@@ -276,20 +276,25 @@ impl Pins {
         true
     }
 
-    pub fn increament_hovered_pin_id(&mut self) -> String {
-        let current_hovered_pin_id = if let Some(ref hovered_pin) = self.hovered_pin_id {
-            let prev_sl_idx = self.visible_pins_id.iter().position(|p| p==hovered_pin).unwrap();
+    pub fn increament_hovered_pin_id(&self) -> Option<String> {
+        if self.visible_pins_id.len() == 0 { return None }
 
-            if prev_sl_idx < self.visible_pins_id.len() - 1 {
-                &self.visible_pins_id[prev_sl_idx + 1]
+        let current_hovered_pin_id = if let Some(ref hovered_pin_id) = self.hovered_pin_id {
+            if let Some(prev_hv_idx) = self.visible_pins_id.iter().position(|p| p==hovered_pin_id) {
+                if prev_hv_idx < self.visible_pins_id.len() - 1 {
+                    &self.visible_pins_id[prev_hv_idx + 1]
+                } else {
+                    &self.visible_pins_id[0]
+                }
             } else {
+                // means there is current hovered pin but thats not visible..
                 &self.visible_pins_id[0]
             }
         } else {
             &self.visible_pins_id[0]
         };
 
-        current_hovered_pin_id.to_string()
+        Some(current_hovered_pin_id.to_string())
     }
 }
 

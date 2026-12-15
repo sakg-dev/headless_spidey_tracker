@@ -44,14 +44,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut pin_buffer = buffer::Buffer::new();
     let mut panel_buffer = buffer::Buffer::new();
 
-    // let mut panel:Option<panel::ListOfPin> = None;
     let mut panel:Option<panel::Panel> = None;
 
     render(&map, &mut frontend, &mut spidey_pins, &mut map_buffer, &mut pin_buffer)?; // first render
 
     // TODO: while rerendering, if possible, don't do the unnaccasery calculations
     loop {
-        let changes_type = frontend.on_event(MAX_ZOOM, &map, &mut spidey_pins);
+        let changes_type = frontend.on_event(MAX_ZOOM, &map, &spidey_pins);
         match changes_type {
             frontend::ChangesType::Change(changes) => match changes {
                 frontend::Changes::Map(map_changes) => {
@@ -70,19 +69,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     if frontend.mode == 0 {
                         if let Some(hovered_pin) = pin_changes.hovered_pin {
                             spidey_pins.hovered_pin_id = Some(hovered_pin);
+                            // TODO: recalculating and rerendering map too which is useless and
+                            // expensive, rather categorize render then render only pin chunk
                             render(&map, &mut frontend, &mut spidey_pins, &mut map_buffer, &mut pin_buffer)?;
                         } else if let Some(selected_pin_id) = pin_changes.selected_pin {
-                            frontend.mode = 1;
-                            let (_term_coord, normalized_pins_id) = spidey_pins.normalized_visible_pins.iter().find(|(_, ids)| ids.contains(&selected_pin_id)).unwrap();
+                            // creating an if let bcz if there is selected pin id but not visible so it will be none
+                            if let Some((_term_coord, normalized_pins_id)) = spidey_pins.normalized_visible_pins.iter().find(|(_, ids)| ids.contains(&selected_pin_id)) {
+                                frontend.mode = 1;
 
-                            let normalized_pins_data = normalized_pins_id.into_iter().map(|p_id| spidey_pins.all_pins.iter().find(|p|p.id==*p_id).unwrap().clone()).collect::<Vec<_>>();
-                            panel = Some(panel::Panel::ListOfPin(panel::ListOfPin::new(normalized_pins_data, ((70, 0), (100, 100)))));
-                            if let panel::Panel::ListOfPin(lop) = panel.as_mut().unwrap() {
-                                lop.transform_list_to_buffer(&mut panel_buffer, frontend.rows, frontend.columns);
+                                let normalized_pins_data = normalized_pins_id.into_iter().map(|p_id| spidey_pins.all_pins.iter().find(|p|p.id==*p_id).unwrap().clone()).collect::<Vec<_>>();
+                                panel = Some(panel::Panel::ListOfPin(panel::ListOfPin::new(normalized_pins_data, ((70, 0), (100, 100)))));
+                                if let panel::Panel::ListOfPin(lop) = panel.as_mut().unwrap() {
+                                    lop.transform_list_to_buffer(&mut panel_buffer, frontend.rows, frontend.columns);
+                                }
+                                frontend.render_buffer(&panel_buffer.buffer);
+                                panel_buffer.clear();
+                                frontend.flush();
                             }
-                            frontend.render_buffer(&panel_buffer.buffer);
-                            panel_buffer.clear();
-                            frontend.flush();
                         }
                     } else if frontend.mode == 1 {
                         if let Some(direction) = pin_changes.hovered_pin {
@@ -103,12 +106,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 };
                                 lop.hovered_pin = lop.pins_data[new_hov_pin_idx].id.to_string();
                                 lop.transform_list_to_buffer(&mut panel_buffer, frontend.rows, frontend.columns);
-                                frontend.render_buffer(&panel_buffer.buffer);
-                                panel_buffer.clear();
-                                frontend.flush();
                             }
-                        }
-                        else if let Some(_) = pin_changes.selected_pin {
+                        } else if let Some(_) = pin_changes.selected_pin {
                             if let panel::Panel::ListOfPin(lop) = panel.as_ref().unwrap() {
                                 let selected_pin_id = lop.hovered_pin.clone();
                                 let pin_data = lop.pins_data.iter().find(|p|p.id==selected_pin_id).unwrap().clone();
@@ -116,16 +115,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             }
                             if let panel::Panel::PinView(pv) = panel.as_mut().unwrap() {
                                 pv.transform_list_to_buffer(&mut panel_buffer, frontend.rows, frontend.columns);
-                                frontend.render_buffer(&panel_buffer.buffer);
-                                panel_buffer.clear();
-                                frontend.flush();
                             }
                         }
+                        frontend.render_buffer(&panel_buffer.buffer);
+                        panel_buffer.clear();
+                        frontend.flush();
                     }
                 }
             },
             frontend::ChangesType::Back => {
                 panel = None;
+                frontend.mode = 0;
                 render(&map, &mut frontend, &mut spidey_pins, &mut map_buffer, &mut pin_buffer)?;
                 // TODO: here we do a match case and close panel if its list or if
                 // its a pin_view so go back to list..

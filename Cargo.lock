@@ -510,7 +510,6 @@ dependencies = [
  "json",
  "mvt-reader",
  "reqwest 0.13.5",
- "serde",
 ]
 
 [[package]]
