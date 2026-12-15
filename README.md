@@ -14,7 +14,12 @@
     - [x] When clicked show the pin data
     - [x] Implement seperate frontend controls like Esc in specific pin for going back to list then rmv panel
 - [x] Fix unexpected bugs
-- [ ] Better UI as in show loading when loading map etc as it is in the site - everywhere that needed
+- [ ] Better UI
+    - [ ] Intro: initiailizing and sm texts and spider man also sound(is possible)
+    - [ ] Layout: a box for map and other stuff, outside, have a continuos text, spider man etc..
+    - [ ] Panel:
+        - [ ] ListOfPin: Better
+        - [ ] PinView: Make text selectable to inside only, Render image if possible and Better
 - [ ] Optimize
     - [ ] Event change as pin change - no need to full render
     - [ ] Read tile files
