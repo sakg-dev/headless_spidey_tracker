@@ -70,13 +70,15 @@ impl ListOfPin {
 pub struct PinView {
     pub pin_data: pins::SpideyPin,
     bb: ((u32, u32), (u32, u32)), // tl, br
+    text_selection: Vec<u32>
 }
 
 impl PinView {
     pub fn new(pin_data: pins::SpideyPin, bb: ((u32, u32), (u32, u32))) -> Self {
         PinView {
             pin_data: pin_data,
-            bb: bb
+            bb: bb,
+            text_selection: vec!()
         }
     }
 

@@ -121,7 +121,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         panel_buffer.clear();
                         frontend.flush();
                     }
-                }
+                },
+                _ => () //TODO
             },
             frontend::ChangesType::Back => {
                 panel = None;

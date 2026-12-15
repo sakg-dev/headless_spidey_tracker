@@ -3,7 +3,7 @@ use std::{
     time::Duration
 };
 use crossterm::{
-    event::{KeyCode, read, poll, Event},
+    event::{self, KeyCode, Event},
     terminal::{self, WindowSize},
     QueueableCommand,
     cursor,
@@ -30,9 +30,15 @@ pub struct PinChanges {
     pub selected_pin: Option<String>
 }
 
+pub struct TextSelection {
+    pub start_coord: Option<(u16, u16)>, // col, row
+    pub end_coord  : Option<(u16, u16)>
+}
+
 pub enum Changes {
     Map(MapChanges),
-    Pin(PinChanges)
+    Pin(PinChanges),
+    TextSelection(TextSelection)
 }
 
 pub enum ChangesType {
@@ -46,24 +52,28 @@ impl Frontend {
     pub fn new() -> Self {
         let WindowSize {width, height, rows, columns} = terminal::window_size().unwrap();
         let stdout = io::stdout();
+
         Frontend {
             width: width,
             height: height,
             columns: columns,
             rows: rows,
             stdout: stdout,
-            mode: 0
+            mode: 0,
+            text_selection: TextSelection { start_coord: None, end_coord: None }
         }
     }
 
     pub fn init(&mut self) {
         terminal::enable_raw_mode().unwrap();
-        self.stdout.queue(cursor::Hide).unwrap();
+        self.stdout.queue(cursor::Hide).unwrap()
+            .queue(event::EnableMouseCapture).unwrap()
+            .queue(terminal::SetTitle("Headless Spidey Tracker")).unwrap();
         self.flush();
     }
 
     pub fn on_event(&self, max_zoom: u32, map: &map::Map, spidey_pins: &pins::Pins) -> ChangesType {
-        if poll(Duration::from_millis(100)).unwrap() {
+        if event::poll(Duration::from_millis(100)).unwrap() {
             if self.mode == 0 { // Main mode
                 let mut map_changes = MapChanges {
                     coord: None,
@@ -79,7 +89,7 @@ impl Frontend {
 
                 let move_by = ((max_zoom + 1) - map.zoom) as f32 / 5.0;
 
-                match read().unwrap() {
+                match event::read().unwrap() {
                     Event::Key(event) => match event.code {
                         KeyCode::Up    | KeyCode::Char('k') => map_changes.coord = Some((map.lat + move_by, map.lon)),
                         KeyCode::Down  | KeyCode::Char('j') => map_changes.coord = Some((map.lat - move_by, map.lon)),
@@ -111,10 +121,11 @@ impl Frontend {
                     hovered_pin: None,
                     selected_pin: None
                 };
+
                 let mut quit = false;
                 let mut back = false;
-                // kinda bad but utilizing PinChanges, change in the future TODO
-                match read().unwrap() {
+
+                match event::read().unwrap() {
                     Event::Key(event) => match event.code {
                         KeyCode::Up    | KeyCode::Char('k') => pin_changes.hovered_pin = Some(String::from("up")),
                         KeyCode::Down  | KeyCode::Char('j') => pin_changes.hovered_pin = Some(String::from("down")),
@@ -123,11 +134,25 @@ impl Frontend {
                         KeyCode::Char('q') => quit = true,
                         _ => ()
                     },
+                    Event::Mouse(event) => {
+                        if let event::MouseEventKind::Drag(md) = event.kind {
+                            if md == event::MouseButton::Left {
+                                self.text_selection.start_coord = Some((event.column, event.row));
+                            }
+                        }
+                        if let event::MouseEventKind::Up(md) = event.kind {
+                            if md == event::MouseButton::Left && self.text_selection.start_coord.is_some() {
+                                self.text_selection.end_coord = Some((event.column, event.row));
+                            }
+                        }
+                    },
                     _ => ()
                 }
 
                 if pin_changes.hovered_pin.is_some() || pin_changes.selected_pin.is_some() {
                     ChangesType::Change(Changes::Pin(pin_changes))
+                } else if self.text_selection.start_coord.is_some() {
+                    ChangesType::Change(Changes::TextSelection(self.text_selection))
                 } else if back == true {
                     ChangesType::Back
                 } else if quit == true {
@@ -178,6 +203,7 @@ impl Frontend {
     pub fn close(&mut self) {
         self.stdout.queue(cursor::MoveTo(0,0)).unwrap();
         self.stdout.queue(cursor::Show).unwrap();
+        self.stdout.queue(event::DisableMouseCapture).unwrap();
         self.stdout.flush().unwrap();
         self.stdout.queue(terminal::Clear(terminal::ClearType::All)).unwrap();
         terminal::disable_raw_mode().unwrap();
