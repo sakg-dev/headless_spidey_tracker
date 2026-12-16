@@ -277,7 +277,7 @@ impl Pins {
         true
     }
 
-    pub fn increament_hovered_pin_id(&self) -> String {
+    pub fn increment_hovered_pin_id(&self) -> Option<String> {
         if self.visible_pins_id.len() == 0 { return None }
 
         let current_hovered_pin_id = if let Some(ref hovered_pin_id) = self.hovered_pin_id {
@@ -295,7 +295,7 @@ impl Pins {
             &self.visible_pins_id[0]
         };
 
-        current_hovered_pin_id.to_string()
+        Some(current_hovered_pin_id.to_string())
     }
 }
 

@@ -26,11 +26,11 @@ pub enum Drag {
     Dragged((u16, u16), (u16, u16))
 }
 
-pub enum Mouse {
-    Drag(Drag),
-    Copy,
-    None
-}
+// pub enum Mouse {
+//     Drag(Drag),
+//     Copy,
+//     None
+// }
 
 pub enum Pin {
     Hovered(String),
@@ -38,7 +38,7 @@ pub enum Pin {
 }
 
 pub enum Map {
-    Coord((u32, u32)),
+    Coord((f32, f32)),
     Zoom(u32)
 }
 
@@ -60,9 +60,7 @@ pub enum Change {
 
 pub enum Action {
     Change(Change),
-    Actions(Vec<Action>),
-    Mouse(Mouse),
-    ReRender,
+    // Mouse(Mouse),
     Back,
     None,
     Quit
@@ -95,16 +93,20 @@ impl Frontend {
                 let move_by = ((max_zoom + 1) - map.zoom) as f32 / 5.0;
                 match read().unwrap() {
                     Event::Key(event) => match event.code {
-                        KeyCode::Up    | KeyCode::Char('k') => Action::Change(Map::Coord((map.lat + move_by, map.lon))),
-                        KeyCode::Down  | KeyCode::Char('j') => Action::Change(Map::Coord((map.lat - move_by, map.lon))),
-                        KeyCode::Left  | KeyCode::Char('h') => Action::Change(Map::Coord((map.lat, map.lon - move_by))),
-                        KeyCode::Right | KeyCode::Char('l') => Action::Change(Map::Coord((map.lat, map.lon + move_by))),
-                        KeyCode::Char('a') => Action::Change(Map::Zoom(map.zoom + 1)),
-                        KeyCode::Char('z') => Action::Change(Map::Zoom(map.zoom - 1)),
+                        KeyCode::Up    | KeyCode::Char('k') => Action::Change(Change::Map(Map::Coord((map.lat + move_by, map.lon)))),
+                        KeyCode::Down  | KeyCode::Char('j') => Action::Change(Change::Map(Map::Coord((map.lat - move_by, map.lon)))),
+                        KeyCode::Left  | KeyCode::Char('h') => Action::Change(Change::Map(Map::Coord((map.lat, map.lon - move_by)))),
+                        KeyCode::Right | KeyCode::Char('l') => Action::Change(Change::Map(Map::Coord((map.lat, map.lon + move_by)))),
+                        KeyCode::Char('a') => Action::Change(Change::Map(Map::Zoom(map.zoom + 1))),
+                        KeyCode::Char('z') => Action::Change(Change::Map(Map::Zoom(map.zoom - 1))),
 
-                        KeyCode::Tab   => Action::Change(Pin::Hovered(spidey_pins.increament_hovered_pin_id())),
+                        KeyCode::Tab   => {
+                            if let Some(increment_hovered_pin_id) = spidey_pins.increment_hovered_pin_id() {
+                                Action::Change(Change::Pin(Pin::Hovered(increment_hovered_pin_id)))
+                            } else { Action::None }
+                        },
                         KeyCode::Enter => {
-                            if spidey_pins.hovered_pin_id.is_some() { Action::Change(Pin::Selected(spidey_pins.increament_hovered_pin_id())) }
+                            if spidey_pins.hovered_pin_id.is_some() { Action::Change(Change::Pin(Pin::Selected(spidey_pins.hovered_pin_id.clone().unwrap()))) }
                             else { Action::None }
                         },
 
@@ -116,35 +118,35 @@ impl Frontend {
             } else if self.mode == 1 { // Panel Mode
                 match read().unwrap() {
                     Event::Key(event) => match event.code {
-                        KeyCode::Up   | KeyCode::Char('k') => Action::Change(PinList::Hover(HoverPinList::Up)),
-                        KeyCode::Down | KeyCode::Char('j') => Action::Change(PinList::Hover(HoverPinList::Down)),
-                        KeyCode::Enter => Action::Change(PinList::Select),
+                        KeyCode::Up   | KeyCode::Char('k') => Action::Change(Change::PinList(PinList::Hover(HoverPinList::Up))),
+                        KeyCode::Down | KeyCode::Char('j') => Action::Change(Change::PinList(PinList::Hover(HoverPinList::Down))),
+                        KeyCode::Enter => Action::Change(Change::PinList(PinList::Select)),
                         KeyCode::Esc   => Action::Back, // TODO: we can give it value for diff back
 
                         KeyCode::Char('q') => Action::Quit,
 
-                        KeyCode::Char('c') => {
-                            let ctrl_shift = event::KeyModifiers::CONTROL | event::KeyModifiers::SHIFT;
-                            if event.modifiers == ctrl_shift && let Dragged(coord) = mouse { // TODO: check if mouse.coord is some
-                                Action::Mouse(Mouse::Copy)
-                            }
-                        },
+                        // KeyCode::Char('c') => {
+                        //     let ctrl_shift = event::KeyModifiers::CONTROL | event::KeyModifiers::SHIFT;
+                        //     if event.modifiers == ctrl_shift && let Drag::Dragged(coord) = mouse { // TODO: check if mouse.coord is some
+                        //         Action::Mouse(Mouse::Copy)
+                        //     }
+                        // },
                         _ => Action::None
                     },
-                    Event::Mouse(event) => match event.kind {
-                        event::MouseEventKind::Drag(event::MouseButton::Left) => { // TODO check if its inside our panel's box and we are in pinview then do
-                            if let Dragging((start, _)) = mouse {
-                                Action::Mouse(Mouse::Drag(Drag::Dragging((start, (event.column, event.row)))))
-                            } else {
-                                Action::Mouse(Mouse::Drag(Drag::Dragging(((event.column, event.row), (event.column, event.row)))))
-                            }
-                        },
-                        event::MouseEventKind::Up(event::MouseButton::Left) => {
-                            if let Dragged(_) = mouse { Action::Actions(vec!(Mouse(None), Action::ReRender)) }
-                            else if let Dragging(coord) = mouse { Action::Mouse(Dragged(coord)) }
-                        },
-                        _ => Action::None
-                    },
+                    // Event::Mouse(event) => match event.kind {
+                    //     event::MouseEventKind::Drag(event::MouseButton::Left) => { // TODO check if its inside our panel's box and we are in pinview then do
+                    //         if let Drag::Dragging((start, _)) = mouse {
+                    //             Action::Mouse(Mouse::Drag(Drag::Dragging((start, (event.column, event.row)))))
+                    //         } else {
+                    //             Action::Mouse(Mouse::Drag(Drag::Dragging(((event.column, event.row), (event.column, event.row)))))
+                    //         }
+                    //     },
+                    //     event::MouseEventKind::Up(event::MouseButton::Left) => {
+                    //         if let Drag::Dragged(_) = mouse { Action::Mouse(None) }
+                    //         else if let Drag::Dragging(coord) = mouse { Action::Mouse(Drag::Dragged(coord)) }
+                    //     },
+                    //     _ => Action::None
+                    // },
                     _ => Action::None
                 }
             } else { Action::None }
