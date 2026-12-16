@@ -18,36 +18,50 @@ pub struct Frontend {
     pub columns: u16,
     pub rows: u16,
     pub stdout: Stdout,
-    pub mode: u32, // mode as in where focusing atm - map:0, panel:1
-    pub mouse: MouseChanges
+    pub mode: u32 // mode as in where focusing atm - map:0, panel:1
 }
 
-#[derive(Clone, Debug)]
-pub struct MouseChanges {
-    pub start_coord : Option<(u16, u16)>, // (col, row)
-    pub end_coord   : Option<(u16, u16)>,
-    pub dragging    : bool,
-    pub copy        : bool
+pub enum Drag {
+    Dragging((u16, u16), (u16, u16)),
+    Dragged((u16, u16), (u16, u16))
 }
 
-pub struct MapChanges {
-    pub coord: Option<(f32, f32)>,
-    pub zoom: Option<u32>
+pub enum Mouse {
+    Drag(Drag),
+    Copy,
+    None
 }
 
-pub struct PinChanges {
-    pub hovered_pin: Option<String>,
-    pub selected_pin: Option<String>
+pub enum Pin {
+    Hovered(String),
+    Selected(String)
 }
 
-pub enum Changes {
-    Map(MapChanges),
-    Pin(PinChanges)
+pub enum Map {
+    Coord((u32, u32)),
+    Zoom(u32)
 }
 
-pub enum ChangesType {
-    Change(Changes),
-    Mouse(MouseChanges),
+pub enum HoverPinList {
+    Up,
+    Down
+}
+
+pub enum PinList {
+    Hover(HoverPinList),
+    Select
+}
+
+pub enum Change {
+    Map(Map),
+    Pin(Pin),
+    PinList(PinList)
+}
+
+pub enum Action {
+    Change(Change),
+    Actions(Vec<Action>),
+    Mouse(Mouse),
     ReRender,
     Back,
     None,
@@ -64,8 +78,7 @@ impl Frontend {
             columns: columns,
             rows: rows,
             stdout: stdout,
-            mode: 0,
-            mouse: MouseChanges { start_coord: None, end_coord: None, dragging: false, copy: false }
+            mode: 0
         }
     }
 
@@ -76,116 +89,66 @@ impl Frontend {
         self.flush();
     }
 
-    pub fn on_event(&mut self, max_zoom: u32, map: &map::Map, spidey_pins: &pins::Pins) -> ChangesType {
+    pub fn on_event(&mut self, max_zoom: u32, map: &map::Map, spidey_pins: &pins::Pins) -> Action {
         if poll(Duration::from_millis(100)).unwrap() {
             if self.mode == 0 { // Main mode
-                let mut map_changes = MapChanges {
-                    coord: None,
-                    zoom: None
-                };
-
-                let mut pin_changes = PinChanges {
-                    hovered_pin: None,
-                    selected_pin: None
-                };
-
-                let mut quit = false;
-
                 let move_by = ((max_zoom + 1) - map.zoom) as f32 / 5.0;
-
                 match read().unwrap() {
                     Event::Key(event) => match event.code {
-                        KeyCode::Up    | KeyCode::Char('k') => map_changes.coord = Some((map.lat + move_by, map.lon)),
-                        KeyCode::Down  | KeyCode::Char('j') => map_changes.coord = Some((map.lat - move_by, map.lon)),
-                        KeyCode::Left  | KeyCode::Char('h') => map_changes.coord = Some((map.lat, map.lon - move_by)),
-                        KeyCode::Right | KeyCode::Char('l') => map_changes.coord = Some((map.lat, map.lon + move_by)),
-                        KeyCode::Char('a') => map_changes.zoom = Some(map.zoom + 1),
-                        KeyCode::Char('z') => map_changes.zoom = Some(map.zoom - 1),
+                        KeyCode::Up    | KeyCode::Char('k') => Action::Change(Map::Coord((map.lat + move_by, map.lon))),
+                        KeyCode::Down  | KeyCode::Char('j') => Action::Change(Map::Coord((map.lat - move_by, map.lon))),
+                        KeyCode::Left  | KeyCode::Char('h') => Action::Change(Map::Coord((map.lat, map.lon - move_by))),
+                        KeyCode::Right | KeyCode::Char('l') => Action::Change(Map::Coord((map.lat, map.lon + move_by))),
+                        KeyCode::Char('a') => Action::Change(Map::Zoom(map.zoom + 1)),
+                        KeyCode::Char('z') => Action::Change(Map::Zoom(map.zoom - 1)),
 
-                        KeyCode::Tab   => pin_changes.hovered_pin  = spidey_pins.increament_hovered_pin_id(),
-                        KeyCode::Enter => if spidey_pins.hovered_pin_id.is_some() {pin_changes.selected_pin = spidey_pins.hovered_pin_id.clone()},
+                        KeyCode::Tab   => Action::Change(Pin::Hovered(spidey_pins.increament_hovered_pin_id())),
+                        KeyCode::Enter => {
+                            if spidey_pins.hovered_pin_id.is_some() { Action::Change(Pin::Selected(spidey_pins.increament_hovered_pin_id())) }
+                            else { Action::None }
+                        },
 
-                        KeyCode::Char('q') => quit = true,
-                        _ => ()
+                        KeyCode::Char('q') => Action::Quit,
+                        _ => Action::None
                     },
-                    _ => ()
-                };
-
-                if map_changes.coord.is_some() | map_changes.zoom.is_some() {
-                    ChangesType::Change(Changes::Map(map_changes))
-                } else if pin_changes.hovered_pin.is_some() | pin_changes.selected_pin.is_some() {
-                    ChangesType::Change(Changes::Pin(pin_changes))
-                } else if quit {
-                    ChangesType::Quit
-                } else {
-                    ChangesType::None
+                    _ => Action::None
                 }
             } else if self.mode == 1 { // Panel Mode
-                let mut pin_changes = PinChanges {
-                    hovered_pin: None,
-                    selected_pin: None
-                };
-                let mut quit = false;
-                let mut back = false;
-                let mut rerender = false;
-                // kinda bad but utilizing PinChanges, change in the future TODO
                 match read().unwrap() {
                     Event::Key(event) => match event.code {
-                        KeyCode::Up    | KeyCode::Char('k') => pin_changes.hovered_pin = Some(String::from("up")),
-                        KeyCode::Down  | KeyCode::Char('j') => pin_changes.hovered_pin = Some(String::from("down")),
-                        KeyCode::Enter => pin_changes.selected_pin = Some(String::from("")), // js sending signal
-                        KeyCode::Esc       => back = true,
-                        KeyCode::Char('q') => quit = true,
+                        KeyCode::Up   | KeyCode::Char('k') => Action::Change(PinList::Hover(HoverPinList::Up)),
+                        KeyCode::Down | KeyCode::Char('j') => Action::Change(PinList::Hover(HoverPinList::Down)),
+                        KeyCode::Enter => Action::Change(PinList::Select),
+                        KeyCode::Esc   => Action::Back, // TODO: we can give it value for diff back
+
+                        KeyCode::Char('q') => Action::Quit,
+
                         KeyCode::Char('c') => {
-                            if event.modifiers == event::KeyModifiers::CONTROL | event::KeyModifiers::SHIFT {
-                                if self.mouse.start_coord.is_some() && !self.mouse.dragging {
-                                    self.mouse.copy = true;
-                                }
+                            let ctrl_shift = event::KeyModifiers::CONTROL | event::KeyModifiers::SHIFT;
+                            if event.modifiers == ctrl_shift && let Dragged(coord) = mouse { // TODO: check if mouse.coord is some
+                                Action::Mouse(Mouse::Copy)
                             }
                         },
-                        _ => ()
+                        _ => Action::None
                     },
                     Event::Mouse(event) => match event.kind {
-                        event::MouseEventKind::Drag(event::MouseButton::Left) => {
-                            // TODO check if its inside our panel's box and we are in pinview then do
-                            if self.mouse.start_coord.is_some() {
-                                if self.mouse.dragging { self.mouse.end_coord = Some((event.column, event.row)) }
+                        event::MouseEventKind::Drag(event::MouseButton::Left) => { // TODO check if its inside our panel's box and we are in pinview then do
+                            if let Dragging((start, _)) = mouse {
+                                Action::Mouse(Mouse::Drag(Drag::Dragging((start, (event.column, event.row)))))
                             } else {
-                                self.mouse.start_coord = Some((event.column, event.row));
-                                self.mouse.dragging = true;
+                                Action::Mouse(Mouse::Drag(Drag::Dragging(((event.column, event.row), (event.column, event.row)))))
                             }
                         },
                         event::MouseEventKind::Up(event::MouseButton::Left) => {
-                            if !self.mouse.dragging { 
-                                self.mouse = MouseChanges { start_coord: None, end_coord: None, dragging: false, copy: false };
-                                rerender = true;
-                            }
-                            if self.mouse.start_coord.is_some() { self.mouse.dragging = false }
+                            if let Dragged(_) = mouse { Action::Actions(vec!(Mouse(None), Action::ReRender)) }
+                            else if let Dragging(coord) = mouse { Action::Mouse(Dragged(coord)) }
                         },
-                        _ => ()
-                    }
-                    _ => ()
+                        _ => Action::None
+                    },
+                    _ => Action::None
                 }
-
-                if pin_changes.hovered_pin.is_some() || pin_changes.selected_pin.is_some() {
-                    ChangesType::Change(Changes::Pin(pin_changes))
-                } else if back == true {
-                    ChangesType::Back
-                } else if quit == true {
-                    ChangesType::Quit
-                } else if rerender {
-                    ChangesType::ReRender
-                } else if self.mouse.start_coord.is_some() {
-                    ChangesType::Mouse(self.mouse.clone())
-                } else {
-                    ChangesType::None
-                }
-            } else { // Scary Mode - harder to escape than vim
-                ChangesType::None
-            }
-        } else {
-            ChangesType::None
-        }
+            } else { Action::None }
+        } else { Action::None }
     }
 
     pub fn copy_to_clipboard(&mut self, content: String) {

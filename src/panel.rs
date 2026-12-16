@@ -87,7 +87,7 @@ impl PinView {
         }
     }
 
-    pub fn transform_list_to_buffer(&self, mut panel_buffer: &mut buffer::Buffer, rows: u16, columns: u16) {
+    pub fn transform_list_to_buffer(&self, mut panel_buffer: &mut buffer::Buffer, columns: u16) {
         let bb = self.bb;
 
         draw_panel(bb, &mut panel_buffer, (40, 0, 185));

@@ -44,16 +44,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut pin_buffer = buffer::Buffer::new();
     let mut panel_buffer = buffer::Buffer::new();
 
-    let mut panel:Option<panel::Panel> = None;
-
     render(&map, &mut frontend, &mut spidey_pins, &mut map_buffer, &mut pin_buffer)?; // first render
+
+    let mut panel:Option<panel::Panel> = None;
+    let mut mouse = None;
 
     // TODO: while rerendering, if possible, don't do the unnaccasery calculations
     loop {
-        let changes_type = frontend.on_event(MAX_ZOOM, &map, &spidey_pins);
+        let changes_type = frontend.on_event(MAX_ZOOM, &map, &spidey_pins, &mouse);
         match changes_type {
-            frontend::ChangesType::Change(changes) => match changes {
-                frontend::Changes::Map(map_changes) => {
+            frontend::Action::Change(changes) => match changes {
+                frontend::Change::Map(map_changes) => {
                     if let Some(coord) = map_changes.coord {
                         map.lat = coord.0;
                         map.lon = coord.1;
@@ -65,7 +66,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     frontend.recalculate_window_size();
                     render(&map, &mut frontend, &mut spidey_pins, &mut map_buffer, &mut pin_buffer)?;
                 },
-                frontend::Changes::Pin(pin_changes) => {
+                frontend::Change::Pin(pin_changes) => {
                     if frontend.mode == 0 {
                         if let Some(hovered_pin) = pin_changes.hovered_pin {
                             spidey_pins.hovered_pin_id = Some(hovered_pin);
@@ -114,7 +115,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 panel = Some(panel::Panel::PinView(panel::PinView::new(pin_data, ((70, 0), (100, 100)), frontend.rows, frontend.columns)));
                             }
                             if let panel::Panel::PinView(pv) = panel.as_mut().unwrap() {
-                                pv.transform_list_to_buffer(&mut panel_buffer, frontend.rows, frontend.columns);
+                                pv.transform_list_to_buffer(&mut panel_buffer, frontend.columns);
                             }
                         }
                         frontend.render_buffer(&panel_buffer.buffer);
@@ -123,7 +124,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     }
                 }
             },
-            frontend::ChangesType::Mouse(mouse_change) => {
+            frontend::Action::Mouse(mouse_change) => {
                 if let panel::Panel::PinView(pv) = panel.as_ref().unwrap() {
                     let end_coord = if mouse_change.end_coord.is_some() { mouse_change.end_coord } else { mouse_change.start_coord };
                     if mouse_change.copy {
@@ -139,7 +140,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     frontend.flush();
                 }
             },
-            frontend::ChangesType::ReRender => {
+            frontend::Action::ReRender => {
                 // TODO: kindof bugs out when re select stuff
                 if let panel::Panel::PinView(pv) = panel.as_ref().unwrap() {
                     panel_buffer.buffer = pv.rmv_highlight(&mut panel_buffer);
@@ -147,15 +148,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     frontend.flush();
                 }
             },
-            frontend::ChangesType::Back => {
+            frontend::Action::Back => {
                 panel = None;
                 frontend.mode = 0;
                 render(&map, &mut frontend, &mut spidey_pins, &mut map_buffer, &mut pin_buffer)?;
                 // TODO: here we do a match case and close panel if its list or if
                 // its a pin_view so go back to list..
             },
-            frontend::ChangesType::Quit => break,
-            frontend::ChangesType::None => ()
+            frontend::Action::Quit => break,
+            frontend::Action::None => ()
         }
     }
 
