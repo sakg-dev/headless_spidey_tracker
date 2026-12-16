@@ -47,11 +47,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     render(&map, &mut frontend, &mut spidey_pins, &mut map_buffer, &mut pin_buffer)?; // first render
 
     let mut panel:Option<panel::Panel> = None;
-    // let mut mouse = None;
+    let mut mouse = frontend::Mouse::None;
 
     // TODO: while rerendering, if possible, don't do the unnaccasery calculations
     loop {
-        let action = frontend.on_event(MAX_ZOOM, &map, &spidey_pins);
+        let action = frontend.on_event(MAX_ZOOM, &map, &spidey_pins, &mouse);
         match action {
             frontend::Action::Change(change) => match change {
                 frontend::Change::Map(map_change) => {
@@ -112,23 +112,31 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     frontend.flush();
                 }
             },
-            // frontend::Action::Mouse(mouse_action) => {
-            //     if let panel::Panel::PinView(pv) = panel.as_ref().unwrap() {
-            //         match mouse_action {
-            //             frontend::Mouse::Drag(drag_type) => match drag_type {
-            //                 frontend::Drag::Dragging(coord) => panel_buffer.buffer = pv.highlight(&mut panel_buffer, coord.0, coord.1, frontend.columns),
-            //                 frontend::Drag::Dragged(coord)  => panel_buffer.buffer = pv.highlight(&mut panel_buffer, coord.0, coord.1, frontend.columns)
-            //             },
-            //             frontend::Mouse::Copy => {
-            //                 let text = pv.find_highlighted_text(&mut panel_buffer, mouse.0, mouse.1, frontend.columns);
-            //                 frontend.copy_to_clipboard(text);
-            //             },
-            //             frontend::Mouse::None => panel_buffer.buffer = pv.rmv_highlight(&mut panel_buffer)
-            //         }
-            //         frontend.render_buffer(&panel_buffer.buffer);
-            //         frontend.flush();
-            //     }
-            // },
+            frontend::Action::Mouse(mouse_action) => {
+                if let panel::Panel::PinView(pv) = panel.as_ref().unwrap() {
+                    match mouse_action {
+                        frontend::Mouse::Drag(ref drag_type) => {
+                            match drag_type {
+                                frontend::Drag::Dragging(start, end) => panel_buffer.buffer = pv.highlight(&mut panel_buffer, *start, *end, frontend.columns),
+                                frontend::Drag::Dragged(start, end)  => panel_buffer.buffer = pv.highlight(&mut panel_buffer, *start, *end, frontend.columns)
+                            }
+                            mouse = mouse_action.clone()
+                        },
+                        frontend::Mouse::Copy => {
+                            if let frontend::Mouse::Drag(frontend::Drag::Dragged(start, end)) = mouse {
+                                let text = pv.find_highlighted_text(&mut panel_buffer, start, end, frontend.columns);
+                                frontend.copy_to_clipboard(text);
+                            }
+                        },
+                        frontend::Mouse::None => {
+                            panel_buffer.buffer = pv.rmv_highlight(&mut panel_buffer);
+                            mouse = mouse_action.clone();
+                        }
+                    }
+                    frontend.render_buffer(&panel_buffer.buffer);
+                    frontend.flush();
+                }
+            },
             frontend::Action::Back => {
                 panel = None;
                 frontend.mode = 0;

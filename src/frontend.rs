@@ -21,16 +21,20 @@ pub struct Frontend {
     pub mode: u32 // mode as in where focusing atm - map:0, panel:1
 }
 
+#[derive(Clone)]
+#[allow(dead_code)]
 pub enum Drag {
     Dragging((u16, u16), (u16, u16)),
     Dragged((u16, u16), (u16, u16))
 }
 
-// pub enum Mouse {
-//     Drag(Drag),
-//     Copy,
-//     None
-// }
+#[derive(Clone)]
+#[allow(dead_code)]
+pub enum Mouse {
+    Drag(Drag),
+    Copy,
+    None
+}
 
 pub enum Pin {
     Hovered(String),
@@ -60,7 +64,7 @@ pub enum Change {
 
 pub enum Action {
     Change(Change),
-    // Mouse(Mouse),
+    Mouse(Mouse),
     Back,
     None,
     Quit
@@ -87,7 +91,7 @@ impl Frontend {
         self.flush();
     }
 
-    pub fn on_event(&mut self, max_zoom: u32, map: &map::Map, spidey_pins: &pins::Pins) -> Action {
+    pub fn on_event(&mut self, max_zoom: u32, map: &map::Map, spidey_pins: &pins::Pins, mouse: &Mouse) -> Action {
         if poll(Duration::from_millis(100)).unwrap() {
             if self.mode == 0 { // Main mode
                 let move_by = ((max_zoom + 1) - map.zoom) as f32 / 5.0;
@@ -125,28 +129,37 @@ impl Frontend {
 
                         KeyCode::Char('q') => Action::Quit,
 
-                        // KeyCode::Char('c') => {
-                        //     let ctrl_shift = event::KeyModifiers::CONTROL | event::KeyModifiers::SHIFT;
-                        //     if event.modifiers == ctrl_shift && let Drag::Dragged(coord) = mouse { // TODO: check if mouse.coord is some
-                        //         Action::Mouse(Mouse::Copy)
-                        //     }
-                        // },
+                        KeyCode::Char('c') => {
+                            let ctrl_shift = event::KeyModifiers::CONTROL | event::KeyModifiers::SHIFT;
+                            if event.modifiers == ctrl_shift && let Mouse::Drag(Drag::Dragged(..)) = mouse {
+                                Action::Mouse(Mouse::Copy)
+                            } else {
+                                Action::None
+                            }
+                        },
                         _ => Action::None
                     },
-                    // Event::Mouse(event) => match event.kind {
-                    //     event::MouseEventKind::Drag(event::MouseButton::Left) => { // TODO check if its inside our panel's box and we are in pinview then do
-                    //         if let Drag::Dragging((start, _)) = mouse {
-                    //             Action::Mouse(Mouse::Drag(Drag::Dragging((start, (event.column, event.row)))))
-                    //         } else {
-                    //             Action::Mouse(Mouse::Drag(Drag::Dragging(((event.column, event.row), (event.column, event.row)))))
-                    //         }
-                    //     },
-                    //     event::MouseEventKind::Up(event::MouseButton::Left) => {
-                    //         if let Drag::Dragged(_) = mouse { Action::Mouse(None) }
-                    //         else if let Drag::Dragging(coord) = mouse { Action::Mouse(Drag::Dragged(coord)) }
-                    //     },
-                    //     _ => Action::None
-                    // },
+                    Event::Mouse(event) => match event.kind {
+                        event::MouseEventKind::Drag(event::MouseButton::Left) => { // TODO check if its inside our panel's box and we are in pinview then do
+                            if let Mouse::Drag(drag_type) = mouse {
+                                if let Drag::Dragging(start, _) = drag_type {
+                                    Action::Mouse(Mouse::Drag(Drag::Dragging(*start, (event.column, event.row))))
+                                } else {
+                                    Action::None
+                                }
+                            } else if let &Mouse::None = mouse {
+                                Action::Mouse(Mouse::Drag(Drag::Dragging((event.column, event.row), (event.column, event.row))))
+                            } else {
+                                Action::None
+                            }
+                        },
+                        event::MouseEventKind::Up(event::MouseButton::Left) => {
+                            if let Mouse::Drag(Drag::Dragged(..)) = mouse { Action::Mouse(Mouse::None) }
+                            else if let Mouse::Drag(Drag::Dragging(start, end)) = mouse { Action::Mouse(Mouse::Drag(Drag::Dragged(*start, *end))) }
+                            else { Action::None }
+                        },
+                        _ => Action::None
+                    },
                     _ => Action::None
                 }
             } else { Action::None }
