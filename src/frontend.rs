@@ -10,7 +10,7 @@ use crossterm::{
     style::{self, Stylize},
     clipboard
 };
-use crate::{map, buffer, pins};
+use crate::{map, buffer, pins, panel};
 
 pub struct Frontend {
     pub width: u16,
@@ -91,7 +91,7 @@ impl Frontend {
         self.flush();
     }
 
-    pub fn on_event(&mut self, max_zoom: u32, map: &map::Map, spidey_pins: &pins::Pins, mouse: &Mouse) -> Action {
+    pub fn on_event(&mut self, max_zoom: u32, map: &map::Map, spidey_pins: &pins::Pins, mouse: &Mouse, panel: &Option<panel::Panel>) -> Action {
         if poll(Duration::from_millis(100)).unwrap() {
             if self.mode == 0 { // Main mode
                 let move_by = ((max_zoom + 1) - map.zoom) as f32 / 5.0;
@@ -125,7 +125,7 @@ impl Frontend {
                         KeyCode::Up   | KeyCode::Char('k') => Action::Change(Change::PinList(PinList::Hover(HoverPinList::Up))),
                         KeyCode::Down | KeyCode::Char('j') => Action::Change(Change::PinList(PinList::Hover(HoverPinList::Down))),
                         KeyCode::Enter => Action::Change(Change::PinList(PinList::Select)),
-                        KeyCode::Esc   => Action::Back, // TODO: we can give it value for diff back
+                        KeyCode::Esc   => Action::Back, // LATER_TODO: we can give it value for diff back
 
                         KeyCode::Char('q') => Action::Quit,
 
@@ -140,18 +140,18 @@ impl Frontend {
                         _ => Action::None
                     },
                     Event::Mouse(event) => match event.kind {
-                        event::MouseEventKind::Drag(event::MouseButton::Left) => { // TODO check if its inside our panel's box and we are in pinview then do
-                            if let Mouse::Drag(drag_type) = mouse {
-                                if let Drag::Dragging(start, _) = drag_type {
-                                    Action::Mouse(Mouse::Drag(Drag::Dragging(*start, (event.column, event.row))))
-                                } else {
-                                    Action::None
-                                }
-                            } else if let &Mouse::None = mouse {
-                                Action::Mouse(Mouse::Drag(Drag::Dragging((event.column, event.row), (event.column, event.row))))
-                            } else {
-                                Action::None
-                            }
+                        event::MouseEventKind::Drag(event::MouseButton::Left) => {
+                            if panel.is_some() && let panel::Panel::PinView(pv) = panel.as_ref().unwrap() {
+                                if pv.is_coord_inside(event.column as u32, event.row as u32) {
+                                    if let Mouse::Drag(drag_type) = mouse {
+                                        if let Drag::Dragging(start, _) = drag_type {
+                                            Action::Mouse(Mouse::Drag(Drag::Dragging(*start, (event.column, event.row))))
+                                        } else { Action::None }
+                                    } else if let &Mouse::None = mouse {
+                                        Action::Mouse(Mouse::Drag(Drag::Dragging((event.column, event.row), (event.column, event.row))))
+                                    } else { Action::None }
+                                } else { Action::None }
+                            } else { Action::None }
                         },
                         event::MouseEventKind::Up(event::MouseButton::Left) => {
                             if let Mouse::Drag(Drag::Dragged(..)) = mouse { Action::Mouse(Mouse::None) }

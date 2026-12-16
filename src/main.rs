@@ -51,7 +51,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // TODO: while rerendering, if possible, don't do the unnaccasery calculations
     loop {
-        let action = frontend.on_event(MAX_ZOOM, &map, &spidey_pins, &mouse);
+        let action = frontend.on_event(MAX_ZOOM, &map, &spidey_pins, &mouse, &panel);
         match action {
             frontend::Action::Change(change) => match change {
                 frontend::Change::Map(map_change) => {
@@ -108,7 +108,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         }
                     }
                     frontend.render_buffer(&panel_buffer.buffer);
-                    // panel_buffer.clear(); // TODO check is disabling it breaks somewhere
+                    // panel_buffer.clear(); // Later_TODO check is disabling it breaks somewhere
                     frontend.flush();
                 }
             },

@@ -31,7 +31,7 @@ pub enum Panel {
 pub struct ListOfPin {
     pub hovered_pin: String,
     pub pins_data: Vec<pins::SpideyPin>,
-    bb: ((u32, u32), (u32, u32)), // tl, br
+    bb: ((u32, u32), (u32, u32)), // tl, br - (col, row)
 }
 
 impl ListOfPin {
@@ -192,6 +192,10 @@ impl PinView {
             }
         }
         text
+    }
+
+    pub fn is_coord_inside(&self, col: u32, row: u32) -> bool {
+        col > self.bb.0.0 && col < self.bb.1.0 && row > self.bb.0.1 && row < self.bb.1.1
     }
 }
 
