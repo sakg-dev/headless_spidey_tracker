@@ -70,24 +70,25 @@ impl ListOfPin {
 pub struct PinView {
     pub pin_data: pins::SpideyPin,
     bb: ((u32, u32), (u32, u32)), // tl, br
-    text_selection: Vec<u32>
 }
 
 impl PinView {
-    pub fn new(pin_data: pins::SpideyPin, bb: ((u32, u32), (u32, u32))) -> Self {
-        PinView {
-            pin_data: pin_data,
-            bb: bb,
-            text_selection: vec!()
-        }
-    }
-
-    pub fn transform_list_to_buffer(&self, mut panel_buffer: &mut buffer::Buffer, rows: u16, columns: u16) {
-        let (tl, br) = self.bb;
+    pub fn new(pin_data: pins::SpideyPin, bb: ((u32, u32), (u32, u32)), rows: u16, columns: u16) -> Self {
+        let (tl, br) = bb;
+        // converting percentage to cols and rows
         let bb = (
             ((columns as f32 * (tl.0 as f32 / 100.0)) as u32, (rows as f32 * (tl.1 as f32 / 100.0)) as u32),
             ((columns as f32 * (br.0 as f32 / 100.0)) as u32, (rows as f32 * (br.1 as f32 / 100.0)) as u32)
         );
+
+        PinView {
+            pin_data: pin_data,
+            bb: bb
+        }
+    }
+
+    pub fn transform_list_to_buffer(&self, mut panel_buffer: &mut buffer::Buffer, rows: u16, columns: u16) {
+        let bb = self.bb;
 
         draw_panel(bb, &mut panel_buffer, (40, 0, 185));
 
@@ -146,6 +147,29 @@ impl PinView {
             pins::SpideyPinType::None => (),
         }
     }
+
+    pub fn highlight(&self, panel_buffer: &mut buffer::Buffer, start_coord: (u16, u16), end_coord: (u16, u16), columns: u16) -> Vec<buffer::TerminalVal> {
+        // 2d to 1d then check if its in-between
+        let c = columns - self.bb.0.0 as u16;
+        let start = two_to_one_d(start_coord, c);
+        let end   = two_to_one_d(end_coord, c);
+        let new_buffer = panel_buffer.buffer.iter_mut().map(|b|{
+            if b.coord.1 != self.bb.0.1 && b.coord.0 != self.bb.0.0 && b.coord.1 != self.bb.1.1 && b.coord.0 != self.bb.1.0  {
+                let v = two_to_one_d((b.coord.0 as u16, b.coord.1 as u16), c);
+                if v >= start && v <= end {
+                    b.highlight = true;
+                } else {
+                    b.highlight = false;
+                }
+            }
+            b.clone()
+        }).collect::<Vec<_>>();
+        new_buffer
+    }
+}
+
+fn two_to_one_d(coord: (u16, u16), c: u16) -> u16 {
+    ((coord.1 - 1) * c) + coord.0
 }
 
 fn append_string(s: String, panel_buffer: &mut buffer::Buffer, line: &mut u32, col: &mut u32, bb:((u32, u32), (u32, u32)), clr: (u8, u8, u8), highlighted: bool, columns: u16, splittable: bool) {

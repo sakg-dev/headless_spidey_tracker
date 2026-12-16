@@ -111,18 +111,31 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             if let panel::Panel::ListOfPin(lop) = panel.as_ref().unwrap() {
                                 let selected_pin_id = lop.hovered_pin.clone();
                                 let pin_data = lop.pins_data.iter().find(|p|p.id==selected_pin_id).unwrap().clone();
-                                panel = Some(panel::Panel::PinView(panel::PinView::new(pin_data, ((70, 0), (100, 100)))));
+                                panel = Some(panel::Panel::PinView(panel::PinView::new(pin_data, ((70, 0), (100, 100)), frontend.rows, frontend.columns)));
                             }
                             if let panel::Panel::PinView(pv) = panel.as_mut().unwrap() {
                                 pv.transform_list_to_buffer(&mut panel_buffer, frontend.rows, frontend.columns);
                             }
                         }
                         frontend.render_buffer(&panel_buffer.buffer);
+                        // panel_buffer.clear(); // TODO check is disabling it breaks somewhere
+                        frontend.flush();
+                    }
+                }
+            },
+            frontend::ChangesType::Mouse(mouse_change) => {
+                if panel_buffer.buffer.len() != 0 {
+                    if let panel::Panel::PinView(pv) = panel.as_ref().unwrap() {
+                        if mouse_change.end_coord.is_some() {
+                            pv.highlight(&mut panel_buffer, mouse_change.start_coord.unwrap(), mouse_change.end_coord.unwrap(), frontend.columns);
+                        } else {
+                            panel_buffer.buffer = pv.highlight(&mut panel_buffer, mouse_change.start_coord.unwrap(), mouse_change.start_coord.unwrap(), frontend.columns);
+                        }
+                        frontend.render_buffer(&panel_buffer.buffer);
                         panel_buffer.clear();
                         frontend.flush();
                     }
-                },
-                _ => () //TODO
+                }
             },
             frontend::ChangesType::Back => {
                 panel = None;

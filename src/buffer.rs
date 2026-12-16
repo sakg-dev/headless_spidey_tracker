@@ -1,4 +1,5 @@
 
+#[derive(Debug, Clone)]
 pub struct TerminalVal {
     pub value: char,
     pub coord: (u32, u32),
