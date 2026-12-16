@@ -127,11 +127,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 if let panel::Panel::PinView(pv) = panel.as_ref().unwrap() {
                     let end_coord = if mouse_change.end_coord.is_some() { mouse_change.end_coord } else { mouse_change.start_coord };
                     if mouse_change.copy {
+                        // TODO: stuff which is not in buffer not included
                         let text = pv.find_highlighted_text(&mut panel_buffer, mouse_change.start_coord.unwrap(), end_coord.unwrap(), frontend.columns);
                         frontend.copy_to_clipboard(text);
                         frontend.mouse.copy = false;
                     }
+                    // TODO: if tried to select stuff which is not in buffer, it does weird | can't
+                    // select from bottom to top
                     panel_buffer.buffer = pv.highlight(&mut panel_buffer, mouse_change.start_coord.unwrap(), end_coord.unwrap(), frontend.columns);
+                    frontend.render_buffer(&panel_buffer.buffer);
+                    frontend.flush();
+                }
+            },
+            frontend::ChangesType::ReRender => {
+                // TODO: kindof bugs out when re select stuff
+                if let panel::Panel::PinView(pv) = panel.as_ref().unwrap() {
+                    panel_buffer.buffer = pv.rmv_highlight(&mut panel_buffer);
                     frontend.render_buffer(&panel_buffer.buffer);
                     frontend.flush();
                 }

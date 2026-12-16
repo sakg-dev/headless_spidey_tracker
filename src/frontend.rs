@@ -48,6 +48,7 @@ pub enum Changes {
 pub enum ChangesType {
     Change(Changes),
     Mouse(MouseChanges),
+    ReRender,
     Back,
     None,
     Quit
@@ -126,6 +127,7 @@ impl Frontend {
                 };
                 let mut quit = false;
                 let mut back = false;
+                let mut rerender = false;
                 // kinda bad but utilizing PinChanges, change in the future TODO
                 match read().unwrap() {
                     Event::Key(event) => match event.code {
@@ -154,6 +156,10 @@ impl Frontend {
                             }
                         },
                         event::MouseEventKind::Up(event::MouseButton::Left) => {
+                            if !self.mouse.dragging { 
+                                self.mouse = MouseChanges { start_coord: None, end_coord: None, dragging: false, copy: false };
+                                rerender = true;
+                            }
                             if self.mouse.start_coord.is_some() { self.mouse.dragging = false }
                         },
                         _ => ()
@@ -167,6 +173,8 @@ impl Frontend {
                     ChangesType::Back
                 } else if quit == true {
                     ChangesType::Quit
+                } else if rerender {
+                    ChangesType::ReRender
                 } else if self.mouse.start_coord.is_some() {
                     ChangesType::Mouse(self.mouse.clone())
                 } else {
