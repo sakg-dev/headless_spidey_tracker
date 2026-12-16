@@ -151,7 +151,7 @@ impl PinView {
     pub fn highlight(&self, panel_buffer: &mut buffer::Buffer, start_coord: (u16, u16), end_coord: (u16, u16), columns: u16) -> Vec<buffer::TerminalVal> {
         // 2d to 1d then check if its in-between
         let c = columns - self.bb.0.0 as u16;
-        let start = two_to_one_d(start_coord, c);
+        let start = two_to_one_d(start_coord, c) - 1;
         let end   = two_to_one_d(end_coord, c);
         let new_buffer = panel_buffer.buffer.iter_mut().map(|b|{
             if b.coord.1 != self.bb.0.1 && b.coord.0 != self.bb.0.0 && b.coord.1 != self.bb.1.1 && b.coord.0 != self.bb.1.0  {
@@ -165,6 +165,29 @@ impl PinView {
             b.clone()
         }).collect::<Vec<_>>();
         new_buffer
+    }
+
+    pub fn find_highlighted_text(&self, panel_buffer: &buffer::Buffer, start_coord: (u16, u16), end_coord: (u16, u16), columns: u16) -> String {
+        // similar like highlight
+        let c = columns - self.bb.0.0 as u16;
+        let start = two_to_one_d(start_coord, c) - 1;
+        let end   = two_to_one_d(end_coord, c);
+        let mut text = String::new();
+        // for t in start..end {
+        //     // can't as would need to convert back to 2d coord :(
+        //     panel_buffer.coord_val(coord_val);
+        // }
+
+        let new_buffer = panel_buffer.buffer.iter().map(|b|{
+            if b.coord.1 != self.bb.0.1 && b.coord.0 != self.bb.0.0 && b.coord.1 != self.bb.1.1 && b.coord.0 != self.bb.1.0  {
+                let v = two_to_one_d((b.coord.0 as u16, b.coord.1 as u16), c);
+                if v >= start && v <= end {
+                    text.push(b.value);
+                }
+            }
+            b.clone()
+        }).collect::<Vec<_>>();
+        text
     }
 }
 

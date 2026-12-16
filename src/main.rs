@@ -125,11 +125,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             },
             frontend::ChangesType::Mouse(mouse_change) => {
                 if let panel::Panel::PinView(pv) = panel.as_ref().unwrap() {
-                    if mouse_change.end_coord.is_some() {
-                        panel_buffer.buffer = pv.highlight(&mut panel_buffer, mouse_change.start_coord.unwrap(), mouse_change.end_coord.unwrap(), frontend.columns);
-                    } else {
-                        panel_buffer.buffer = pv.highlight(&mut panel_buffer, mouse_change.start_coord.unwrap(), mouse_change.start_coord.unwrap(), frontend.columns);
+                    let end_coord = if mouse_change.end_coord.is_some() { mouse_change.end_coord } else { mouse_change.start_coord };
+                    if mouse_change.copy {
+                        let text = pv.find_highlighted_text(&mut panel_buffer, mouse_change.start_coord.unwrap(), end_coord.unwrap(), frontend.columns);
+                        frontend.copy_to_clipboard(text);
+                        frontend.mouse.copy = false;
                     }
+                    panel_buffer.buffer = pv.highlight(&mut panel_buffer, mouse_change.start_coord.unwrap(), end_coord.unwrap(), frontend.columns);
                     frontend.render_buffer(&panel_buffer.buffer);
                     frontend.flush();
                 }

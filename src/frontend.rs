@@ -7,7 +7,8 @@ use crossterm::{
     terminal::{self, WindowSize},
     QueueableCommand,
     cursor,
-    style::{self, Stylize}
+    style::{self, Stylize},
+    clipboard
 };
 use crate::{map, buffer, pins};
 
@@ -25,7 +26,8 @@ pub struct Frontend {
 pub struct MouseChanges {
     pub start_coord : Option<(u16, u16)>, // (col, row)
     pub end_coord   : Option<(u16, u16)>,
-    pub dragging    : bool
+    pub dragging    : bool,
+    pub copy        : bool
 }
 
 pub struct MapChanges {
@@ -62,7 +64,7 @@ impl Frontend {
             rows: rows,
             stdout: stdout,
             mode: 0,
-            mouse: MouseChanges { start_coord: None, end_coord: None, dragging: false }
+            mouse: MouseChanges { start_coord: None, end_coord: None, dragging: false, copy: false }
         }
     }
 
@@ -132,24 +134,27 @@ impl Frontend {
                         KeyCode::Enter => pin_changes.selected_pin = Some(String::from("")), // js sending signal
                         KeyCode::Esc       => back = true,
                         KeyCode::Char('q') => quit = true,
+                        KeyCode::Char('c') => {
+                            if event.modifiers == event::KeyModifiers::CONTROL | event::KeyModifiers::SHIFT {
+                                if self.mouse.start_coord.is_some() && !self.mouse.dragging {
+                                    self.mouse.copy = true;
+                                }
+                            }
+                        },
                         _ => ()
                     },
                     Event::Mouse(event) => match event.kind {
                         event::MouseEventKind::Drag(event::MouseButton::Left) => {
                             // TODO check if its inside our panel's box and we are in pinview then do
                             if self.mouse.start_coord.is_some() {
-                                if self.mouse.dragging {
-                                    self.mouse.end_coord = Some((event.column, event.row));
-                                }
+                                if self.mouse.dragging { self.mouse.end_coord = Some((event.column, event.row)) }
                             } else {
                                 self.mouse.start_coord = Some((event.column, event.row));
                                 self.mouse.dragging = true;
                             }
                         },
                         event::MouseEventKind::Up(event::MouseButton::Left) => {
-                            if self.mouse.start_coord.is_some() {
-                                self.mouse.dragging = false;
-                            }
+                            if self.mouse.start_coord.is_some() { self.mouse.dragging = false }
                         },
                         _ => ()
                     }
@@ -158,12 +163,12 @@ impl Frontend {
 
                 if pin_changes.hovered_pin.is_some() || pin_changes.selected_pin.is_some() {
                     ChangesType::Change(Changes::Pin(pin_changes))
-                } else if self.mouse.start_coord.is_some() {
-                    ChangesType::Mouse(self.mouse.clone())
                 } else if back == true {
                     ChangesType::Back
                 } else if quit == true {
                     ChangesType::Quit
+                } else if self.mouse.start_coord.is_some() {
+                    ChangesType::Mouse(self.mouse.clone())
                 } else {
                     ChangesType::None
                 }
@@ -173,6 +178,10 @@ impl Frontend {
         } else {
             ChangesType::None
         }
+    }
+
+    pub fn copy_to_clipboard(&mut self, content: String) {
+        self.stdout.queue(clipboard::CopyToClipboard::to_clipboard_from(content)).unwrap();
     }
 
     pub fn recalculate_window_size(&mut self) {

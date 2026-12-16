@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-crossterm = "0.29.0"
+crossterm = { version = "0.29.0", features = ["osc52"] }
 downloader = "0.2.8"
 geo-types = "0.7.21"
 json = "0.12.4"
