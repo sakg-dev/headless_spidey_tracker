@@ -124,17 +124,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
             },
             frontend::ChangesType::Mouse(mouse_change) => {
-                if panel_buffer.buffer.len() != 0 {
-                    if let panel::Panel::PinView(pv) = panel.as_ref().unwrap() {
-                        if mouse_change.end_coord.is_some() {
-                            pv.highlight(&mut panel_buffer, mouse_change.start_coord.unwrap(), mouse_change.end_coord.unwrap(), frontend.columns);
-                        } else {
-                            panel_buffer.buffer = pv.highlight(&mut panel_buffer, mouse_change.start_coord.unwrap(), mouse_change.start_coord.unwrap(), frontend.columns);
-                        }
-                        frontend.render_buffer(&panel_buffer.buffer);
-                        panel_buffer.clear();
-                        frontend.flush();
+                if let panel::Panel::PinView(pv) = panel.as_ref().unwrap() {
+                    if mouse_change.end_coord.is_some() {
+                        panel_buffer.buffer = pv.highlight(&mut panel_buffer, mouse_change.start_coord.unwrap(), mouse_change.end_coord.unwrap(), frontend.columns);
+                    } else {
+                        panel_buffer.buffer = pv.highlight(&mut panel_buffer, mouse_change.start_coord.unwrap(), mouse_change.start_coord.unwrap(), frontend.columns);
                     }
+                    frontend.render_buffer(&panel_buffer.buffer);
+                    frontend.flush();
                 }
             },
             frontend::ChangesType::Back => {
