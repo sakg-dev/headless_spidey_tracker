@@ -1,4 +1,5 @@
-use crate::{ buffer, pins };
+use crate::{ buffer, pins, backend };
+use image::{ ImageReader, DynamicImage };
 
 fn draw_panel(bb: ((u32, u32), (u32, u32)), panel_buffer: &mut buffer::Buffer, b_clr: (u8, u8, u8)) {
     // TODO: pls check if math here is correct
@@ -99,7 +100,52 @@ impl PinView {
 
         match self.pin_data.data {
             pins::SpideyPinType::WatchParty(ref data) => {
-                if let Some(img_src) = &data.image_src { append_string(format!("image: {}", img_src), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
+                if let Some(img_src) = &data.image_src {
+                    let img_path = backend::download_media_file(img_src);
+                    let img = ImageReader::open(img_path).unwrap().decode().unwrap();
+                    // match img {
+                    //     DynamicImage::ImageLuma8(gray_img) => (),
+                    //     DynamicImage::ImageLumaA8(gray_alpha_img) => (),
+                    //     DynamicImage::ImageRgb8(rgb_img) => (),
+                    //     DynamicImage::ImageRgba8(rgba_img) => (),
+                    //     DynamicImage::ImageLuma16(img_buffer) => (),
+                    //     DynamicImage::ImageLumaA16(img_buffer) => (),
+                    //     DynamicImage::ImageRgb16(img_buffer) => (),
+                    //     DynamicImage::ImageRgba16(img_buffer) => (),
+                    //     DynamicImage::ImageRgb32F(rgb_32_f_img) => (),
+                    //     DynamicImage::ImageRgba32F(rgb_32_f_img) => (),
+                    //     _ => ()
+                    // }
+                    // no_of_pixel_in_row/cols = per col pixel
+                    // no_of_pixel_in_col/rows = per row pixel
+                    let rgb_img = img.into_rgb8();
+
+                    let col_len = rgb_img.rows().len() as u32;
+                    let row_len = rgb_img.len() as u32 / col_len;
+
+                    // TODO: img might be stretched, but later we want either it like full width and relative height?
+                    let per_col_pixel = row_len / (bb.1.0 - bb.0.0 - 2);
+                    let per_row_pixel = col_len / (bb.1.1 - bb.0.1 - 2);
+
+                    // let mut img_buffer = vec!();
+                    for col in bb.0.1+1..bb.1.1-1 {
+                        for row in bb.0.0+1..bb.1.0-1 {
+                            let bg = (255, 255, 255);
+
+                            let relative_col = col - bb.0.1 - 1;
+                            let relative_row = row - bb.0.0 - 1;
+                            // let pixel_clrs = vec!();
+                            let start_pixel = per_col_pixel*relative_row + relative_col*row_len;
+                            dbg!(start_pixel);
+                            panic!();
+                            panel_buffer.append(' ', (row, col), (0, 0, 0), Some(bg));
+                        }
+                    }
+
+                    // panic!();
+
+                    // append_string(format!("image: {}", img_src), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) 
+                }
                 if let Some(card_thumb_img) = &data.card_thumb_img { line+=1; append_string(format!("card thumb image: {}", card_thumb_img), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
                 if let Some(content_creator_name) = &data.content_creator_name { line+=1; append_string(format!("By: {}", content_creator_name), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
                 if let Some(msg_center_ticker_msg) = &data.msg_center_ticker_msg { line+=1; append_string(format!("Message from Center Ticker: {}", msg_center_ticker_msg), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }

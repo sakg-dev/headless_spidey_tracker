@@ -23,7 +23,7 @@ pub fn download_visible_tile_files(visible_tile_positions: &Vec<(u32, u32)>, zoo
         visible_tile_files.push(file);
     }
 
-    let dl_dir = create_and_get_dl_dir(zoom);
+    let dl_dir = create_and_get_dl_dir(format!("{zoom}"));
     let mut dl = Builder::default()
         .connect_timeout(Duration::from_secs(dl_timeout))
         .download_folder(&dl_dir)
@@ -57,10 +57,8 @@ pub fn read_file(mut buf: &mut Vec<u8>, file_path: &PathBuf) {
     file.read_to_end(&mut buf).unwrap();
 }
 
-pub fn create_and_get_dl_dir(zoom:u32) -> PathBuf {
-    let dl_dir = env::home_dir().unwrap()
-        .join(".headless_train")
-        .join(format!("{zoom}"));
+pub fn create_and_get_dl_dir(dir: String) -> PathBuf {
+    let dl_dir = env::home_dir().unwrap().join(".headless_spidey_tracker").join(dir);
 
     if !fs::exists(&dl_dir).unwrap() {
         fs::create_dir_all(&dl_dir).unwrap();
@@ -72,4 +70,19 @@ pub fn create_and_get_dl_dir(zoom:u32) -> PathBuf {
 pub fn get_req(url: &str) -> String {
     let res = reqwest::blocking::get(url).unwrap();
     res.text().unwrap()
+}
+
+pub fn download_media_file(src: &str) -> PathBuf {
+    let file_name = Path::new(src).file_name().unwrap();
+    let file = Download::new(&src).file_name(Path::new(file_name));
+
+    let dl_dir = create_and_get_dl_dir(String::from("media"));
+    let mut dl = Builder::default()
+        .connect_timeout(Duration::from_secs(4))
+        .download_folder(&dl_dir)
+        .parallel_requests(4)
+        .build().unwrap();
+
+    dl.download(&vec!(file)).unwrap();
+    dl_dir.join(file_name)
 }
