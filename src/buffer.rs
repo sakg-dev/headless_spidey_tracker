@@ -4,7 +4,7 @@ pub struct TerminalVal {
     pub value: char,
     pub coord: (u32, u32),
     pub color: (u8, u8, u8),
-    pub highlight: bool
+    pub highlight: Option<(u8, u8, u8)>
 }
 
 pub struct Buffer {
@@ -19,7 +19,7 @@ impl Buffer {
         }
     }
 
-    pub fn append(&mut self, value: char, coord: (u32, u32), color: (u8, u8, u8), highlight: bool) {
+    pub fn append(&mut self, value: char, coord: (u32, u32), color: (u8, u8, u8), highlight: Option<(u8, u8, u8)>) {
         let term_val = TerminalVal {
             value: value,
             coord: coord,

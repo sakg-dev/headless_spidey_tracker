@@ -257,8 +257,9 @@ impl Pins {
 
             let color = get_clr_pin(&last_pin_data.data);
             let is_hovered_pin = self.hovered_pin_id == Some(last_pin_data.id.clone());
+            let highlight = if is_hovered_pin { Some((255, 255, 0)) } else { None };
             visible_pins_id.push(last_pin_data.id.clone());
-            pin_buffer.append('●', term_pos, color, is_hovered_pin);
+            pin_buffer.append('●', term_pos, color, highlight);
         }
 
         // TODO: problem - its shuffling visible pins id every time its rendered

@@ -5,19 +5,19 @@ fn draw_panel(bb: ((u32, u32), (u32, u32)), panel_buffer: &mut buffer::Buffer, b
     for x in bb.0.0 .. bb.1.0+1 {
         for y in bb.0.1 .. bb.1.1+1 {
             if x == bb.0.0 && y == bb.0.1 {
-                panel_buffer.append('╔', (x, y), b_clr, false);
-            } else if x == bb.1.0 && y == bb.0.0 {
-                panel_buffer.append('╗', (x, y), b_clr, false);
+                panel_buffer.append('╔', (x, y), b_clr, None);
+            } else if x == bb.1.0 && y == bb.0.1 {
+                panel_buffer.append('╗', (x, y), b_clr, None);
             } else if x == bb.0.0 && y == bb.1.1 {
-                panel_buffer.append('╚', (x, y), b_clr, false);
+                panel_buffer.append('╚', (x, y), b_clr, None);
             } else if x == bb.1.0 && y == bb.1.1 {
-                panel_buffer.append('╝', (x, y), b_clr, false);
+                panel_buffer.append('╝', (x, y), b_clr, None);
             } else if x == bb.0.0 || x == bb.1.0 {
-                panel_buffer.append('║', (x, y), b_clr, false);
+                panel_buffer.append('║', (x, y), b_clr, None);
             } else if y == bb.0.1 || y == bb.1.1 {
-                panel_buffer.append('═', (x, y), b_clr, false);
+                panel_buffer.append('═', (x, y), b_clr, None);
             } else {
-                panel_buffer.append(' ', (x, y), b_clr, false);
+                panel_buffer.append(' ', (x, y), b_clr, None);
             }
         }
     }
@@ -56,8 +56,9 @@ impl ListOfPin {
         for pin_data in self.pins_data.clone() {
             let clr = pins::get_clr_pin(&pin_data.data);
             let highlighted = self.hovered_pin == pin_data.id;
+            let highlight = if highlighted { Some((255, 255, 0)) } else { None };
 
-            panel_buffer.append('●', (bb.0.0 + 1, bb.0.1 + line), clr, highlighted);
+            panel_buffer.append('●', (bb.0.0 + 1, bb.0.1 + line), clr, highlight);
             let mut col = bb.0.0 + 2;
             append_string(String::from(" - "), &mut panel_buffer, &mut line, &mut col, bb, clr, highlighted, columns, false);
             append_string(pin_data.title, &mut panel_buffer, &mut line, &mut col, bb, clr, highlighted, columns, false);
@@ -157,9 +158,9 @@ impl PinView {
             if b.coord.1 != self.bb.0.1 && b.coord.0 != self.bb.0.0 && b.coord.1 != self.bb.1.1 && b.coord.0 != self.bb.1.0  {
                 let v = two_to_one_d((b.coord.0 as u16, b.coord.1 as u16), c);
                 if v >= start && v <= end {
-                    b.highlight = true;
+                    b.highlight = Some((255, 255, 0));
                 } else {
-                    b.highlight = false;
+                    b.highlight = None;
                 }
             }
             b.clone()
@@ -170,7 +171,7 @@ impl PinView {
     pub fn rmv_highlight(&self, panel_buffer: &mut buffer::Buffer) -> Vec<buffer::TerminalVal> {
         // 2d to 1d then check if its in-between
         let new_buffer = panel_buffer.buffer.iter_mut().map(|b|{
-            b.highlight = false;
+            b.highlight = None;
             b.clone()
         }).collect::<Vec<_>>();
         new_buffer
@@ -204,11 +205,12 @@ fn two_to_one_d(coord: (u16, u16), c: u16) -> u16 {
 }
 
 fn append_string(s: String, panel_buffer: &mut buffer::Buffer, line: &mut u32, col: &mut u32, bb:((u32, u32), (u32, u32)), clr: (u8, u8, u8), highlighted: bool, columns: u16, splittable: bool) {
+    let highlight = if highlighted { Some((255, 255, 0)) } else { None };
     if splittable {
         let chunks = s.as_bytes().chunks((columns as u32-bb.0.0 - 2) as usize).collect::<Vec<_>>();
         for chunk in chunks {
             for i in 0..chunk.len() {
-                panel_buffer.append(chunk[i] as char, (*col + i as u32, *line), clr, highlighted);
+                panel_buffer.append(chunk[i] as char, (*col + i as u32, *line), clr, highlight);
             }
             *line += 1;
         }
@@ -223,11 +225,11 @@ fn append_string(s: String, panel_buffer: &mut buffer::Buffer, line: &mut u32, c
             } else {
                 // append
                 for i in 0..word.len() {
-                    panel_buffer.append(word[i] as char, (*col + i as u32, *line), clr, highlighted);
+                    panel_buffer.append(word[i] as char, (*col + i as u32, *line), clr, highlight);
                 }
                 *col += word.len() as u32;
                 if words.iter().position(|w|*w==*word).unwrap() != words.len() - 1 {
-                    panel_buffer.append(' ', (*col as u32, *line), clr, highlighted);
+                    panel_buffer.append(' ', (*col as u32, *line), clr, highlight);
                     *col += 1;
                 }
             }

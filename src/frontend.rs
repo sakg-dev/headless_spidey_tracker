@@ -186,8 +186,8 @@ impl Frontend {
 
             self.stdout.queue(cursor::MoveTo(x as u16, y as u16)).unwrap();
 
-            if term_val.highlight {
-                self.stdout.queue(style::PrintStyledContent(term_val.value.with(color).on(style::Color::Yellow))).unwrap();
+            if let Some(hc) = term_val.highlight {
+                self.stdout.queue(style::PrintStyledContent(term_val.value.with(color).on(style::Color::Rgb{r: hc.0, g: hc.1, b: hc.2}))).unwrap();
             } else {
                 self.stdout.queue(style::PrintStyledContent(term_val.value.with(color))).unwrap();
             }
