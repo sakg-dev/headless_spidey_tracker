@@ -103,42 +103,51 @@ impl PinView {
                 if let Some(img_src) = &data.image_src {
                     let img_path = backend::download_media_file(img_src);
                     let img = ImageReader::open(img_path).unwrap().decode().unwrap();
-                    // match img {
-                    //     DynamicImage::ImageLuma8(gray_img) => (),
-                    //     DynamicImage::ImageLumaA8(gray_alpha_img) => (),
-                    //     DynamicImage::ImageRgb8(rgb_img) => (),
-                    //     DynamicImage::ImageRgba8(rgba_img) => (),
-                    //     DynamicImage::ImageLuma16(img_buffer) => (),
-                    //     DynamicImage::ImageLumaA16(img_buffer) => (),
-                    //     DynamicImage::ImageRgb16(img_buffer) => (),
-                    //     DynamicImage::ImageRgba16(img_buffer) => (),
-                    //     DynamicImage::ImageRgb32F(rgb_32_f_img) => (),
-                    //     DynamicImage::ImageRgba32F(rgb_32_f_img) => (),
-                    //     _ => ()
-                    // }
+
+                    {
+                        // let img = ImageReader::open(img_path).unwrap();
+                        // println!("{:?}",img.into_dimensions()); // (900, 647) | 900*647 = 582300
+                        // println!("{:?}",img.decode().unwrap().into_rgb8().len()); // 1746900 | 900*647*3 = 1746900
+                        // println!("{:?}",img.decode().unwrap().into_rgb8().pixels().len()); // 582300 (have Pixel<(u8, u8, u8)>)
+                        // println!("{:?}",img.decode().unwrap().into_rgb8().rows().len()); // 647
+                        // let a = img.decode().unwrap().into_rgb8(); println!("{:?}", a.len()/a.rows().len()); // 2700
+                        // panic!();
+                    }
+
                     // no_of_pixel_in_row/cols = per col pixel
                     // no_of_pixel_in_col/rows = per row pixel
                     let rgb_img = img.into_rgb8();
+                    let dimensions = rgb_img.dimensions();
+                    let rgb_img_pixels = rgb_img.pixels();
 
-                    let col_len = rgb_img.rows().len() as u32;
-                    let row_len = rgb_img.len() as u32 / col_len;
+                    let col_len = rgb_img.rows().len() as u32; // per col length
+                    let row_len = rgb_img_pixels.len() as u32 / col_len; // per row length
 
                     // TODO: img might be stretched, but later we want either it like full width and relative height?
-                    let per_col_pixel = row_len / (bb.1.0 - bb.0.0 - 2);
-                    let per_row_pixel = col_len / (bb.1.1 - bb.0.1 - 2);
+                    let per_row_pixels = col_len / (bb.1.1 - bb.0.1 - 2); // height
+                    let per_col_pixels = row_len / (bb.1.0 - bb.0.0 - 2); // width
 
                     // let mut img_buffer = vec!();
-                    for col in bb.0.1+1..bb.1.1-1 {
-                        for row in bb.0.0+1..bb.1.0-1 {
-                            let bg = (255, 255, 255);
+                    for row in bb.0.1+1..bb.1.1-1 {
+                        for col in bb.0.0+1..bb.1.0-1 {
+                            let relative_col = col - bb.0.0 - 1;
+                            let relative_row = row - bb.0.1 - 1;
 
-                            let relative_col = col - bb.0.1 - 1;
-                            let relative_row = row - bb.0.0 - 1;
-                            // let pixel_clrs = vec!();
-                            let start_pixel = per_col_pixel*relative_row + relative_col*row_len;
-                            dbg!(start_pixel);
-                            panic!();
-                            panel_buffer.append(' ', (row, col), (0, 0, 0), Some(bg));
+                            let mut bg:Option<(u8, u8, u8)> = None;
+
+                            let start_pixel = relative_row*row_len + per_row_pixels*relative_col;
+
+                            for y in start_pixel..start_pixel+per_row_pixels-1 {
+                                for x in start_pixel..start_pixel+per_col_pixels-1 {
+                                    let r = rgb_img.get(((y*row_len)+x) as usize);
+                                    if let None = r { dbg!((y*row_len)+x, x, y); panic!() }
+                                    // let r = rgb_img.get((y*row_len+x) as usize).unwrap();
+                                    // let g = rgb_img.get(((y*row_len+x)+1) as usize).unwrap();
+                                    // let b = rgb_img.get(((y*row_len+x)+2) as usize).unwrap();
+                                    // bg = Some(find_rgb_average(bg, (*r, *g, *b)));
+                                }
+                            }
+                            panel_buffer.append(' ', (row, col), (0, 0, 0), bg);
                         }
                     }
 
@@ -243,6 +252,18 @@ impl PinView {
 
     pub fn is_coord_inside(&self, col: u32, row: u32) -> bool {
         col > self.bb.0.0 && col < self.bb.1.0 && row > self.bb.0.1 && row < self.bb.1.1
+    }
+}
+
+fn find_rgb_average(first_rgb: Option<(u8, u8, u8)>, second_rgb: (u8, u8, u8)) -> (u8, u8, u8) {
+    if let Some(first_rgb) = first_rgb {
+        let r = ((first_rgb.0 as u32 + second_rgb.0 as u32) / 2) as u8;
+        let g = ((first_rgb.1 as u32 + second_rgb.1 as u32) / 2) as u8;
+        let b = ((first_rgb.2 as u32 + second_rgb.2 as u32) / 2) as u8;
+        // if first_rgb.2 < 0 || second_rgb.2 <0 { dbg!(first_rgb, second_rgb); panic!(); }
+        (r, g, b)
+    } else {
+        second_rgb
     }
 }
 
