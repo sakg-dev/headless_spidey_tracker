@@ -89,7 +89,7 @@ impl PinView {
         }
     }
 
-    pub fn transform_list_to_buffer(&self, mut panel_buffer: &mut buffer::Buffer, rows: u16, columns: u16) {
+    pub fn transform_list_to_buffer(&self, mut panel_buffer: &mut buffer::Buffer, columns: u16) {
         let bb = self.bb;
 
         draw_panel(bb, &mut panel_buffer, (40, 0, 185));
@@ -104,56 +104,55 @@ impl PinView {
                     let img_path = backend::download_media_file(img_src);
                     let img = ImageReader::open(img_path).unwrap().decode().unwrap();
 
-                    {
-                        // let img = ImageReader::open(img_path).unwrap();
-                        // println!("{:?}",img.into_dimensions()); // (900, 647) | 900*647 = 582300
-                        // println!("{:?}",img.decode().unwrap().into_rgb8().len()); // 1746900 | 900*647*3 = 1746900
-                        // println!("{:?}",img.decode().unwrap().into_rgb8().pixels().len()); // 582300 (have Pixel<(u8, u8, u8)>)
-                        // println!("{:?}",img.decode().unwrap().into_rgb8().rows().len()); // 647
-                        // let a = img.decode().unwrap().into_rgb8(); println!("{:?}", a.len()/a.rows().len()); // 2700
-                        // panic!();
-                    }
-
                     let rgb_img = img.into_rgb8();
-                    let dimensions = rgb_img.dimensions(); // width and height
+                    let (width, height) = rgb_img.dimensions();
                     let rgb_img_pixels = rgb_img.pixels().collect::<Vec<_>>();
-                    // assert_eq!(dimensions.0*dimensions.1, rgb_img_pixels.len() as u32);
+                    // assert_eq!(width*height, rgb_img_pixels.len() as u32);
 
-                    // we here get stretched out img but later either do width or height
-                    let rows = bb.1.1 - bb.0.1 - 1;
-                    let columns = bb.1.0 - bb.0.0 - 1;
+                    let rows = bb.1.1 - bb.0.1 - 2;
+                    let columns = bb.1.0 - bb.0.0 - 2;
 
-                    let pixels_per_row = dimensions.1/rows as u32;
-                    let pixels_per_col = dimensions.0/columns as u32;
+                    // kindof scale img and if the width gets size of columns before height gets
+                    // size of rows/2, width should be column else height should be rows/2 and
+                    // other must be in ratio
+                    let width_to_height_ratio = width as f32 / height as f32;
 
-                    for y in 0..rows-1 {
-                        for x in 0..columns-1 {
-                            let start_pixel_idx = y as u32*pixels_per_row + x as u32*pixels_per_col;
-                            // loop through every pixel that is inside the block
-                            let mut rgb = None;
-                            for pixel_y in 0..pixels_per_row-1 {
-                                for pixel_x in 0..pixels_per_col-1 {
-                                    let pixel_idx = start_pixel_idx + (pixel_y*pixels_per_col) + (pixel_x);
-                                    let prgb = rgb_img_pixels[pixel_idx as usize];
-                                    rgb = Some(find_rgb_average(rgb, (prgb[0], prgb[1], prgb[2])));
+                    if (width / columns) > (height / (rows / 2)) { // width first
+                        panic!();
+                    } else { // height first
+                        let rows = rows / 2;
+                        let columns = (width_to_height_ratio * rows as f32) as u32 / 2;
+                        let pixels_per_row = height / rows;
+                        let pixels_per_col = width / columns;
+
+                        for y in 0..rows {
+                            for x in 0..columns {
+                                let start_pixel_idx = (y as u32*pixels_per_row*width) + (x as u32*pixels_per_col);
+                                let mut rgb = None;
+
+                                // loop through every pixel that is inside the current term block
+                                for pixel_y in 0..pixels_per_row {
+                                    for pixel_x in 0..pixels_per_col {
+                                        let pixel_idx = start_pixel_idx + (pixel_y*width) + (pixel_x);
+                                        let prgb = rgb_img_pixels[pixel_idx as usize];
+                                        let prgb = (prgb[0], prgb[1], prgb[2]);
+                                        rgb = Some(find_rgb_average(rgb, prgb));
+                                    }
                                 }
+                                // rgb = Some((255, 255, 255));
+                                panel_buffer.append(' ', (bb.0.0 + 1 + x as u32, bb.0.1 + 1 + y as u32), (0, 0, 0), rgb);
+                                // dbg!(pixel);
+                                // panic!();
                             }
-                            panel_buffer.append(' ', (bb.0.0+1 + x as u32, bb.0.1+1 + y as u32), (0, 0, 0), rgb);
-                            // dbg!(pixel);
-                            // panic!();
                         }
                     }
-
-                    // panic!();
-
-                    // append_string(format!("image: {}", img_src), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) 
                 }
-                if let Some(card_thumb_img) = &data.card_thumb_img { line+=1; append_string(format!("card thumb image: {}", card_thumb_img), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
-                if let Some(content_creator_name) = &data.content_creator_name { line+=1; append_string(format!("By: {}", content_creator_name), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
-                if let Some(msg_center_ticker_msg) = &data.msg_center_ticker_msg { line+=1; append_string(format!("Message from Center Ticker: {}", msg_center_ticker_msg), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
-                if let Some(watch_party_date_time) = &data.watch_party_date_time { line+=1; append_string(format!("WatchParty Date: {}", watch_party_date_time), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
-                if let Some(watch_party_link) = &data.watch_party_link { line+=1; append_string(format!("WatchParty Link: {}", watch_party_link), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
-                if let Some(url) = &data.url { line+=1; append_string(format!("Link: {}", url), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
+                // if let Some(card_thumb_img) = &data.card_thumb_img { line+=1; append_string(format!("card thumb image: {}", card_thumb_img), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
+                // if let Some(content_creator_name) = &data.content_creator_name { line+=1; append_string(format!("By: {}", content_creator_name), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
+                // if let Some(msg_center_ticker_msg) = &data.msg_center_ticker_msg { line+=1; append_string(format!("Message from Center Ticker: {}", msg_center_ticker_msg), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
+                // if let Some(watch_party_date_time) = &data.watch_party_date_time { line+=1; append_string(format!("WatchParty Date: {}", watch_party_date_time), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
+                // if let Some(watch_party_link) = &data.watch_party_link { line+=1; append_string(format!("WatchParty Link: {}", watch_party_link), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
+                // if let Some(url) = &data.url { line+=1; append_string(format!("Link: {}", url), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
             },
             pins::SpideyPinType::Trailer(ref data)    => {
                 if let Some(img_src) = &data.image_src { append_string(format!("image: {}", img_src), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
