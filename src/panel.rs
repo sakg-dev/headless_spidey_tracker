@@ -102,23 +102,23 @@ impl PinView {
             pins::SpideyPinType::WatchParty(ref data) => {
                 if let Some(img_src) = &data.image_src {
                     let img_path = backend::download_media_file(img_src);
-                    // let img_path = backend::download_media_file("https://flash.sonypictures.com/movies/spidermanbrandnewday/images/watch_party/@bizzyboom_thm.jpeg");
                     let img = ImageReader::open(img_path).unwrap().decode().unwrap();
 
                     let rgb_img = img.into_rgb8();
                     let (width, height) = rgb_img.dimensions();
                     let rgb_img_pixels = rgb_img.pixels().collect::<Vec<_>>();
-                    // assert_eq!(width*height, rgb_img_pixels.len() as u32);
 
                     let mut rows = bb.1.1 - bb.0.1 - 2;
                     let mut columns = bb.1.0 - bb.0.0 - 2;
 
                     let width_to_height_ratio = width as f32 / height as f32;
 
-                    if (width / columns) > (height / (rows / 2)) { // width first
-                        // columns = columns; // uhhh no need
+                    let is_width_first = (width / columns) > (height / (rows / 2));
+
+                    if is_width_first {
+                        // columns remains same
                         rows = (columns as f32 / width_to_height_ratio) as u32;
-                    } else { // height first
+                    } else {
                         rows = rows / 2;
                         columns = (width_to_height_ratio * rows as f32) as u32;
                     }
@@ -140,10 +140,15 @@ impl PinView {
                                     rgb = Some(find_rgb_average(rgb, prgb));
                                 }
                             }
-                            panel_buffer.append(' ', (bb.0.0 + 1 + x as u32, bb.0.1 + 1 + y as u32), (0, 0, 0), rgb);
+
+                            let left_padding = ((bb.1.0-bb.0.0-2) - columns)/2;
+                            let top_padding = 0; // not doing vertical center as we might wanna have dynamic size allocated for img vertically later
+
+                            let img_term_pos_x = bb.0.0+1+left_padding+x as u32;
+                            let img_term_pos_y = bb.0.1+1+top_padding+y as u32;
+                            panel_buffer.append(' ', (img_term_pos_x, img_term_pos_y), (0, 0, 0), rgb);
                         }
                     }
-
                 }
                 // if let Some(card_thumb_img) = &data.card_thumb_img { line+=1; append_string(format!("card thumb image: {}", card_thumb_img), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
                 // if let Some(content_creator_name) = &data.content_creator_name { line+=1; append_string(format!("By: {}", content_creator_name), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
