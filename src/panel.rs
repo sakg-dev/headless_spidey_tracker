@@ -102,6 +102,7 @@ impl PinView {
             pins::SpideyPinType::WatchParty(ref data) => {
                 if let Some(img_src) = &data.image_src {
                     let img_path = backend::download_media_file(img_src);
+                    // let img_path = backend::download_media_file("https://flash.sonypictures.com/movies/spidermanbrandnewday/images/watch_party/@bizzyboom_thm.jpeg");
                     let img = ImageReader::open(img_path).unwrap().decode().unwrap();
 
                     let rgb_img = img.into_rgb8();
@@ -109,43 +110,40 @@ impl PinView {
                     let rgb_img_pixels = rgb_img.pixels().collect::<Vec<_>>();
                     // assert_eq!(width*height, rgb_img_pixels.len() as u32);
 
-                    let rows = bb.1.1 - bb.0.1 - 2;
-                    let columns = bb.1.0 - bb.0.0 - 2;
+                    let mut rows = bb.1.1 - bb.0.1 - 2;
+                    let mut columns = bb.1.0 - bb.0.0 - 2;
 
-                    // kindof scale img and if the width gets size of columns before height gets
-                    // size of rows/2, width should be column else height should be rows/2 and
-                    // other must be in ratio
                     let width_to_height_ratio = width as f32 / height as f32;
 
                     if (width / columns) > (height / (rows / 2)) { // width first
-                        panic!();
+                        // columns = columns; // uhhh no need
+                        rows = (columns as f32 / width_to_height_ratio) as u32;
                     } else { // height first
-                        let rows = rows / 2;
-                        let columns = (width_to_height_ratio * rows as f32) as u32 / 2;
-                        let pixels_per_row = height / rows;
-                        let pixels_per_col = width / columns;
+                        rows = rows / 2;
+                        columns = (width_to_height_ratio * rows as f32) as u32;
+                    }
 
-                        for y in 0..rows {
-                            for x in 0..columns {
-                                let start_pixel_idx = (y as u32*pixels_per_row*width) + (x as u32*pixels_per_col);
-                                let mut rgb = None;
+                    let pixels_per_row = height / rows;
+                    let pixels_per_col = width / columns;
 
-                                // loop through every pixel that is inside the current term block
-                                for pixel_y in 0..pixels_per_row {
-                                    for pixel_x in 0..pixels_per_col {
-                                        let pixel_idx = start_pixel_idx + (pixel_y*width) + (pixel_x);
-                                        let prgb = rgb_img_pixels[pixel_idx as usize];
-                                        let prgb = (prgb[0], prgb[1], prgb[2]);
-                                        rgb = Some(find_rgb_average(rgb, prgb));
-                                    }
+                    for y in 0..rows {
+                        for x in 0..columns {
+                            let start_pixel_idx = (y as u32*pixels_per_row*width) + (x as u32*pixels_per_col);
+                            let mut rgb = None;
+
+                            // loop through every pixel that is inside the current term block
+                            for pixel_y in 0..pixels_per_row {
+                                for pixel_x in 0..pixels_per_col {
+                                    let pixel_idx = start_pixel_idx + (pixel_y*width) + (pixel_x);
+                                    let prgb = rgb_img_pixels[pixel_idx as usize];
+                                    let prgb = (prgb[0], prgb[1], prgb[2]);
+                                    rgb = Some(find_rgb_average(rgb, prgb));
                                 }
-                                // rgb = Some((255, 255, 255));
-                                panel_buffer.append(' ', (bb.0.0 + 1 + x as u32, bb.0.1 + 1 + y as u32), (0, 0, 0), rgb);
-                                // dbg!(pixel);
-                                // panic!();
                             }
+                            panel_buffer.append(' ', (bb.0.0 + 1 + x as u32, bb.0.1 + 1 + y as u32), (0, 0, 0), rgb);
                         }
                     }
+
                 }
                 // if let Some(card_thumb_img) = &data.card_thumb_img { line+=1; append_string(format!("card thumb image: {}", card_thumb_img), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
                 // if let Some(content_creator_name) = &data.content_creator_name { line+=1; append_string(format!("By: {}", content_creator_name), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
