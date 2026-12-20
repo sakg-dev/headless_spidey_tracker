@@ -100,71 +100,22 @@ impl PinView {
 
         match self.pin_data.data {
             pins::SpideyPinType::WatchParty(ref data) => {
-                if let Some(img_src) = &data.image_src {
-                    let img_path = backend::download_media_file(img_src);
-                    let img = ImageReader::open(img_path).unwrap().decode().unwrap();
-
-                    let rgb_img = img.into_rgb8();
-                    let (width, height) = rgb_img.dimensions();
-                    let rgb_img_pixels = rgb_img.pixels().collect::<Vec<_>>();
-
-                    let mut rows = bb.1.1 - bb.0.1 - 2;
-                    let mut columns = bb.1.0 - bb.0.0 - 2;
-
-                    let width_to_height_ratio = width as f32 / height as f32;
-
-                    let is_width_first = (width / columns) > (height / (rows / 2));
-
-                    if is_width_first {
-                        // columns remains same
-                        rows = (columns as f32 / width_to_height_ratio) as u32;
-                    } else {
-                        rows = rows / 2;
-                        columns = (width_to_height_ratio * rows as f32) as u32;
-                    }
-
-                    let pixels_per_row = height / rows;
-                    let pixels_per_col = width / columns;
-
-                    for y in 0..rows {
-                        for x in 0..columns {
-                            let start_pixel_idx = (y as u32*pixels_per_row*width) + (x as u32*pixels_per_col);
-                            let mut rgb = None;
-
-                            // loop through every pixel that is inside the current term block
-                            for pixel_y in 0..pixels_per_row {
-                                for pixel_x in 0..pixels_per_col {
-                                    let pixel_idx = start_pixel_idx + (pixel_y*width) + (pixel_x);
-                                    let prgb = rgb_img_pixels[pixel_idx as usize];
-                                    let prgb = (prgb[0], prgb[1], prgb[2]);
-                                    rgb = Some(find_rgb_average(rgb, prgb));
-                                }
-                            }
-
-                            let left_padding = ((bb.1.0-bb.0.0-2) - columns)/2;
-                            let top_padding = 0; // not doing vertical center as we might wanna have dynamic size allocated for img vertically later
-
-                            let img_term_pos_x = bb.0.0+1+left_padding+x as u32;
-                            let img_term_pos_y = bb.0.1+1+top_padding+y as u32;
-                            panel_buffer.append(' ', (img_term_pos_x, img_term_pos_y), (0, 0, 0), rgb);
-                        }
-                    }
-                }
-                // if let Some(card_thumb_img) = &data.card_thumb_img { line+=1; append_string(format!("card thumb image: {}", card_thumb_img), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
-                // if let Some(content_creator_name) = &data.content_creator_name { line+=1; append_string(format!("By: {}", content_creator_name), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
-                // if let Some(msg_center_ticker_msg) = &data.msg_center_ticker_msg { line+=1; append_string(format!("Message from Center Ticker: {}", msg_center_ticker_msg), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
-                // if let Some(watch_party_date_time) = &data.watch_party_date_time { line+=1; append_string(format!("WatchParty Date: {}", watch_party_date_time), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
-                // if let Some(watch_party_link) = &data.watch_party_link { line+=1; append_string(format!("WatchParty Link: {}", watch_party_link), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
-                // if let Some(url) = &data.url { line+=1; append_string(format!("Link: {}", url), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
+                if let Some(img_src) = &data.image_src { line += self.render_img(img_src, panel_buffer) }
+                if let Some(card_thumb_img) = &data.card_thumb_img { line+=1; append_string(format!("card thumb image: {}", card_thumb_img), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
+                if let Some(content_creator_name) = &data.content_creator_name { line+=1; append_string(format!("By: {}", content_creator_name), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
+                if let Some(msg_center_ticker_msg) = &data.msg_center_ticker_msg { line+=1; append_string(format!("Message from Center Ticker: {}", msg_center_ticker_msg), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
+                if let Some(watch_party_date_time) = &data.watch_party_date_time { line+=1; append_string(format!("WatchParty Date: {}", watch_party_date_time), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
+                if let Some(watch_party_link) = &data.watch_party_link { line+=1; append_string(format!("WatchParty Link: {}", watch_party_link), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
+                if let Some(url) = &data.url { line+=1; append_string(format!("Link: {}", url), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
             },
             pins::SpideyPinType::Trailer(ref data)    => {
-                if let Some(img_src) = &data.image_src { append_string(format!("image: {}", img_src), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
+                if let Some(img_src) = &data.image_src { line += self.render_img(img_src, panel_buffer) }
                 if let Some(card_thumb_img) = &data.card_thumb_img { line+=1; append_string(format!("card thumb image: {}", card_thumb_img), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
                 if let Some(trailer_src) = &data.trailer_src { line+=1; append_string(format!("Trailer Link: {}", trailer_src), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
                 if let Some(url) = &data.url { line+=1; append_string(format!("Link: {}", url), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
             },
             pins::SpideyPinType::Confirmed(ref data)  => {
-                if let Some(img_src) = &data.image_src { append_string(format!("image: {}", img_src), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
+                if let Some(img_src) = &data.image_src { line += self.render_img(img_src, panel_buffer) }
                 if let Some(card_thumb_img) = &data.card_thumb_img { line+=1; append_string(format!("card thumb image: {}", card_thumb_img), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
                 if let Some(pano_ticker_msg) = &data.pano_ticker_msg { line+=1; append_string(format!("ticker msg: {}", pano_ticker_msg), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
                 if let Some(google_maps_embed_pano_url) = &data.google_maps_embed_pano_url { line+=1; append_string(format!("Map Pano Link: {}", google_maps_embed_pano_url.join(", ")), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
@@ -173,7 +124,7 @@ impl PinView {
             },
             pins::SpideyPinType::Rumored(ref pin)    => match pin {
                 pins::RumoredPinType::RumoredPin(data)          => {
-                    if let Some(img_src) = &data.image_src { append_string(format!("image: {}", img_src), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
+                    if let Some(img_src) = &data.image_src { line += self.render_img(img_src, panel_buffer) }
                     if let Some(card_thumb_img) = &data.card_thumb_img { line+=1; append_string(format!("card thumb image: {}", card_thumb_img), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
                     if let Some(lightbox_video_src) = &data.lightbox_video_src { line+=1; append_string(format!("lightbox video: {}", lightbox_video_src), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
                     if let Some(lightbox_images) = &data.lightbox_images { line+=1; append_string(format!("Lighbox images: {}", lightbox_images.join(", ")), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
@@ -184,7 +135,7 @@ impl PinView {
                     if let Some(x_msg) = &data.x_msg { line+=1; append_string(format!("X Message: {}", x_msg), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
                 },
                 pins::RumoredPinType::ConfirmedRumoredPin(data) => {
-                    if let Some(img_src) = &data.image_src { append_string(format!("image: {}", img_src), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
+                    if let Some(img_src) = &data.image_src { line += self.render_img(img_src, panel_buffer) }
                     if let Some(card_thumb_img) = &data.card_thumb_img { line+=1; append_string(format!("card thumb image: {}", card_thumb_img), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
                     if let Some(lightbox_video_src) = &data.lightbox_video_src { line+=1; append_string(format!("lightbox video: {}", lightbox_video_src), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
                     if let Some(lightbox_images) = &data.lightbox_images { line+=1; append_string(format!("Lighbox images: {}", lightbox_images.join(", ")), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
@@ -197,6 +148,61 @@ impl PinView {
             },
             pins::SpideyPinType::None => (),
         }
+    }
+
+    pub fn render_img(&self, img_src: &str, panel_buffer: &mut buffer::Buffer) -> u32 {
+        // TODO: higher quality img(use 2 blocks one char thing).
+        let bb = self.bb;
+
+        let img_path = backend::download_media_file(img_src);
+        let img = ImageReader::open(img_path).unwrap().decode().unwrap();
+
+        let rgb_img = img.into_rgb8();
+        let (width, height) = rgb_img.dimensions();
+        let rgb_img_pixels = rgb_img.pixels().collect::<Vec<_>>();
+
+        let mut rows = bb.1.1 - bb.0.1 - 2;
+        let mut columns = bb.1.0 - bb.0.0 - 2;
+
+        let width_to_height_ratio = width as f32 / height as f32;
+
+        let is_width_first = (width / columns) > (height / (rows / 2));
+
+        if is_width_first {
+            // columns remains same
+            rows = (columns as f32 / width_to_height_ratio) as u32;
+        } else {
+            rows = rows / 2;
+            columns = (width_to_height_ratio * rows as f32) as u32;
+        }
+
+        let pixels_per_row = height / rows;
+        let pixels_per_col = width / columns;
+
+        for y in 0..rows {
+            for x in 0..columns {
+                let start_pixel_idx = (y as u32*pixels_per_row*width) + (x as u32*pixels_per_col);
+                let mut rgb = None;
+
+                // loop through every pixel that is inside the current term block
+                for pixel_y in 0..pixels_per_row {
+                    for pixel_x in 0..pixels_per_col {
+                        let pixel_idx = start_pixel_idx + (pixel_y*width) + (pixel_x);
+                        let prgb = rgb_img_pixels[pixel_idx as usize];
+                        let prgb = (prgb[0], prgb[1], prgb[2]);
+                        rgb = Some(find_rgb_average(rgb, prgb));
+                    }
+                }
+
+                let left_padding = ((bb.1.0-bb.0.0-2) - columns) / 2;
+                let top_padding = 0; // not doing vertical center as we might wanna have dynamic size allocated for img vertically later
+
+                let img_term_pos_x = bb.0.0+1+left_padding+x as u32;
+                let img_term_pos_y = bb.0.1+1+top_padding+y as u32;
+                panel_buffer.append(' ', (img_term_pos_x, img_term_pos_y), (0, 0, 0), rgb);
+            }
+        }
+        rows
     }
 
     pub fn highlight(&self, panel_buffer: &mut buffer::Buffer, start_coord: (u16, u16), end_coord: (u16, u16), columns: u16) -> Vec<buffer::TerminalVal> {
