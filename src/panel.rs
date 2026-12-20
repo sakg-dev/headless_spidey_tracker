@@ -1,5 +1,5 @@
 use crate::{ buffer, pins, backend };
-use image::{ ImageReader, DynamicImage };
+use image::{ ImageReader };
 
 fn draw_panel(bb: ((u32, u32), (u32, u32)), panel_buffer: &mut buffer::Buffer, b_clr: (u8, u8, u8)) {
     // TODO: pls check if math here is correct
@@ -89,7 +89,7 @@ impl PinView {
         }
     }
 
-    pub fn transform_list_to_buffer(&self, mut panel_buffer: &mut buffer::Buffer, columns: u16) {
+    pub fn transform_list_to_buffer(&self, mut panel_buffer: &mut buffer::Buffer, rows: u16, columns: u16) {
         let bb = self.bb;
 
         draw_panel(bb, &mut panel_buffer, (40, 0, 185));
@@ -114,40 +114,33 @@ impl PinView {
                         // panic!();
                     }
 
-                    // no_of_pixel_in_row/cols = per col pixel
-                    // no_of_pixel_in_col/rows = per row pixel
                     let rgb_img = img.into_rgb8();
-                    let dimensions = rgb_img.dimensions();
-                    let rgb_img_pixels = rgb_img.pixels();
+                    let dimensions = rgb_img.dimensions(); // width and height
+                    let rgb_img_pixels = rgb_img.pixels().collect::<Vec<_>>();
+                    // assert_eq!(dimensions.0*dimensions.1, rgb_img_pixels.len() as u32);
 
-                    let col_len = rgb_img.rows().len() as u32; // per col length
-                    let row_len = rgb_img_pixels.len() as u32 / col_len; // per row length
+                    // we here get stretched out img but later either do width or height
+                    let rows = bb.1.1 - bb.0.1 - 1;
+                    let columns = bb.1.0 - bb.0.0 - 1;
 
-                    // TODO: img might be stretched, but later we want either it like full width and relative height?
-                    let per_row_pixels = col_len / (bb.1.1 - bb.0.1 - 2); // height
-                    let per_col_pixels = row_len / (bb.1.0 - bb.0.0 - 2); // width
+                    let pixels_per_row = dimensions.1/rows as u32;
+                    let pixels_per_col = dimensions.0/columns as u32;
 
-                    // let mut img_buffer = vec!();
-                    for row in bb.0.1+1..bb.1.1-1 {
-                        for col in bb.0.0+1..bb.1.0-1 {
-                            let relative_col = col - bb.0.0 - 1;
-                            let relative_row = row - bb.0.1 - 1;
-
-                            let mut bg:Option<(u8, u8, u8)> = None;
-
-                            let start_pixel = relative_row*row_len + per_row_pixels*relative_col;
-
-                            for y in start_pixel..start_pixel+per_row_pixels-1 {
-                                for x in start_pixel..start_pixel+per_col_pixels-1 {
-                                    let r = rgb_img.get(((y*row_len)+x) as usize);
-                                    if let None = r { dbg!((y*row_len)+x, x, y); panic!() }
-                                    // let r = rgb_img.get((y*row_len+x) as usize).unwrap();
-                                    // let g = rgb_img.get(((y*row_len+x)+1) as usize).unwrap();
-                                    // let b = rgb_img.get(((y*row_len+x)+2) as usize).unwrap();
-                                    // bg = Some(find_rgb_average(bg, (*r, *g, *b)));
+                    for y in 0..rows-1 {
+                        for x in 0..columns-1 {
+                            let start_pixel_idx = y as u32*pixels_per_row + x as u32*pixels_per_col;
+                            // loop through every pixel that is inside the block
+                            let mut rgb = None;
+                            for pixel_y in 0..pixels_per_row-1 {
+                                for pixel_x in 0..pixels_per_col-1 {
+                                    let pixel_idx = start_pixel_idx + (pixel_y*pixels_per_col) + (pixel_x);
+                                    let prgb = rgb_img_pixels[pixel_idx as usize];
+                                    rgb = Some(find_rgb_average(rgb, (prgb[0], prgb[1], prgb[2])));
                                 }
                             }
-                            panel_buffer.append(' ', (row, col), (0, 0, 0), bg);
+                            panel_buffer.append(' ', (bb.0.0+1 + x as u32, bb.0.1+1 + y as u32), (0, 0, 0), rgb);
+                            // dbg!(pixel);
+                            // panic!();
                         }
                     }
 

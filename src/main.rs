@@ -103,7 +103,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 panel = Some(panel::Panel::PinView(panel::PinView::new(pin_data, ((70, 0), (100, 100)), frontend.rows, frontend.columns)));
                             }
                             if let panel::Panel::PinView(pv) = panel.as_mut().unwrap() {
-                                pv.transform_list_to_buffer(&mut panel_buffer, frontend.columns);
+                                pv.transform_list_to_buffer(&mut panel_buffer, frontend.rows, frontend.columns);
                             }
                         }
                     }
