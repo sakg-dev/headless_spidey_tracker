@@ -109,8 +109,8 @@ impl PinView {
                 if let Some(url) = &data.url { line+=1; append_string(format!("Link: {}", url), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
             },
             pins::SpideyPinType::Trailer(ref data)    => {
-                if let Some(img_src) = &data.image_src { line += self.render_img(img_src, panel_buffer) }
-                if let Some(card_thumb_img) = &data.card_thumb_img { line+=1; append_string(format!("card thumb image: {}", card_thumb_img), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
+                // if let Some(img_src) = &data.image_src { line += self.render_img(img_src, panel_buffer) } // It contains nothing
+                if let Some(card_thumb_img) = &data.card_thumb_img { line += self.render_img("https://spideytracker.net/intl/in/images/sightings/thumb_trailer2.jpg", panel_buffer) } // hardcoded as its relative src 
                 if let Some(trailer_src) = &data.trailer_src { line+=1; append_string(format!("Trailer Link: {}", trailer_src), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
                 if let Some(url) = &data.url { line+=1; append_string(format!("Link: {}", url), &mut panel_buffer, &mut line, &mut col, bb, clr, false, columns, true) }
             },

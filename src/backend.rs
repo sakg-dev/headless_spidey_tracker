@@ -84,5 +84,6 @@ pub fn download_media_file(src: &str) -> PathBuf {
         .build().unwrap();
 
     dl.download(&vec!(file)).unwrap();
+
     dl_dir.join(file_name)
 }
