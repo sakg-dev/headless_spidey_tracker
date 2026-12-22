@@ -15,7 +15,7 @@
         - [ ] ListOfPin: Better
         - [ ] PinView:
             - [x] Make text selectable to inside only
-            - [ ] Render image if possible and Better
+            - [x] Render image if possible and Better
     - [ ] Intro: initiailizing and sm texts and spider man also sound(is possible)
     - [ ] Layout: a box for map and other stuff, outside, have a continuos text, spider man etc..
 - [ ] Optimize

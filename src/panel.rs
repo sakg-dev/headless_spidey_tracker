@@ -151,7 +151,6 @@ impl PinView {
     }
 
     pub fn render_img(&self, img_src: &str, panel_buffer: &mut buffer::Buffer) -> u32 {
-        // TODO: higher quality img(use 2 blocks one char thing).
         let bb = self.bb;
 
         let img_path = backend::download_media_file(img_src);
@@ -182,7 +181,9 @@ impl PinView {
         for y in 0..rows {
             for x in 0..columns {
                 let start_pixel_idx = (y as u32*pixels_per_row*width) + (x as u32*pixels_per_col);
-                let mut rgb = None;
+
+                let mut up_rgb = None;
+                let mut down_rgb = None;
 
                 // loop through every pixel that is inside the current term block
                 for pixel_y in 0..pixels_per_row {
@@ -190,7 +191,14 @@ impl PinView {
                         let pixel_idx = start_pixel_idx + (pixel_y*width) + (pixel_x);
                         let prgb = rgb_img_pixels[pixel_idx as usize];
                         let prgb = (prgb[0], prgb[1], prgb[2]);
-                        rgb = Some(find_rgb_average(rgb, prgb));
+
+                        if pixel_y > pixels_per_col/2 {
+                            // down
+                            down_rgb = Some(find_rgb_average(down_rgb, prgb));
+                        } else {
+                            // up
+                            up_rgb = Some(find_rgb_average(up_rgb, prgb));
+                        }
                     }
                 }
 
@@ -199,7 +207,8 @@ impl PinView {
 
                 let img_term_pos_x = bb.0.0+1+left_padding+x as u32;
                 let img_term_pos_y = bb.0.1+1+top_padding+y as u32;
-                panel_buffer.append(' ', (img_term_pos_x, img_term_pos_y), (0, 0, 0), rgb);
+
+                panel_buffer.append('▀', (img_term_pos_x, img_term_pos_y), up_rgb.unwrap(), Some(down_rgb.unwrap()));
             }
         }
         rows
