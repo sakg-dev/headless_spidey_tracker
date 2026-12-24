@@ -2,11 +2,14 @@
 
 **[This](https://spideytracker.net/intl/in/) but for terminal**
 
+[<img src="demo.svg">](https://asciinema.org/a/1276989)
+
 ### Current features -
 - An Interactive Map
 - Pins showcasing places that has sightings of Spider Man.
 - Each visible pin can be normalized version of many hence when selected, you need to select which specific pin
 - View Each Pin data like time, title, images url, social media url etc.
+- If image src is available, view pixelerated image
 
 ### Installation and Play
 - Git clone this repo or download the source code given below and unzip
